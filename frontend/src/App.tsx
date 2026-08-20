@@ -14,7 +14,15 @@ import {
   CircleDollarSign,
 } from "lucide-react";
 
-import { getDashboard, seedDemo } from "./api";
+import {
+  getDashboard,
+  seedDemo,
+  getMarketIntelligence,
+} from "./api";
+
+import type {
+  MarketIntelligence,
+} from "./api";
 import type { Dashboard, Product } from "./types";
 
 type Page =
