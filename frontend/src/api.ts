@@ -1,9 +1,24 @@
-import type { Dashboard } from "./types";
+import type {
+  Dashboard,
+  MarketCountriesResponse,
+  MarketCountryResponse,
+  MarketSignalsResponse,
+  StrongestProductsResponse,
+} from "./types";
+
+
+// ============================================================
+// API CONFIG
+// ============================================================
 
 const API_URL =
   import.meta.env.VITE_API_URL ||
   "http://127.0.0.1:8000";
 
+
+// ============================================================
+// GENERIC REQUEST
+// ============================================================
 
 async function request<T>(
   path: string,
@@ -14,13 +29,15 @@ async function request<T>(
     `${API_URL}${path}`,
     {
       ...options,
+
       headers: {
-        "Content-Type":
-          "application/json",
+        "Content-Type": "application/json",
+
         ...(options?.headers || {}),
       },
     }
   );
+
 
   if (!response.ok) {
 
@@ -33,9 +50,14 @@ async function request<T>(
     );
   }
 
+
   return response.json();
 }
 
+
+// ============================================================
+// DASHBOARD
+// ============================================================
 
 export async function
 getDashboard(): Promise<Dashboard> {
@@ -46,6 +68,10 @@ getDashboard(): Promise<Dashboard> {
 }
 
 
+// ============================================================
+// DEMO
+// ============================================================
+
 export async function
 seedDemo(): Promise<unknown> {
 
@@ -54,5 +80,62 @@ seedDemo(): Promise<unknown> {
     {
       method: "POST",
     }
+  );
+}
+
+
+// ============================================================
+// MARKET INTELLIGENCE
+// ============================================================
+
+export async function
+getMarketCountries(): Promise<MarketCountriesResponse> {
+
+  return request<MarketCountriesResponse>(
+    "/api/market/countries"
+  );
+}
+
+
+export async function
+getMarketCountry(
+  countryCode: string
+): Promise<MarketCountryResponse> {
+
+  return request<MarketCountryResponse>(
+    `/api/market/country/${encodeURIComponent(
+      countryCode
+    )}`
+  );
+}
+
+
+export async function
+getStrongestProducts(): Promise<StrongestProductsResponse> {
+
+  return request<StrongestProductsResponse>(
+    "/api/market/strongest-products"
+  );
+}
+
+
+export async function
+getMarketSignals(): Promise<MarketSignalsResponse> {
+
+  return request<MarketSignalsResponse>(
+    "/api/market/signals"
+  );
+}
+
+
+// ============================================================
+// COMPLETE MARKET INTELLIGENCE
+// ============================================================
+
+export async function
+getMarketIntelligence() {
+
+  return request(
+    "/api/market/intelligence"
   );
 }
