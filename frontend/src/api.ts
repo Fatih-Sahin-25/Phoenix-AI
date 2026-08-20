@@ -6,75 +6,47 @@ import type {
   StrongestProductsResponse,
 } from "./types";
 
-
-// ============================================================
-// API CONFIG
-// ============================================================
-
 const API_URL =
   import.meta.env.VITE_API_URL ||
   "http://127.0.0.1:8000";
-
-
-// ============================================================
-// GENERIC REQUEST
-// ============================================================
 
 async function request<T>(
   path: string,
   options?: RequestInit
 ): Promise<T> {
-
   const response = await fetch(
     `${API_URL}${path}`,
     {
       ...options,
-
       headers: {
         "Content-Type": "application/json",
-
         ...(options?.headers || {}),
       },
     }
   );
 
-
   if (!response.ok) {
-
-    const text =
-      await response.text();
+    const text = await response.text();
 
     throw new Error(
-      text ||
-      `API error: ${response.status}`
+      text || `API error: ${response.status}`
     );
   }
-
 
   return response.json();
 }
 
 
-// ============================================================
-// DASHBOARD
-// ============================================================
+// Dashboard
 
-export async function
-getDashboard(): Promise<Dashboard> {
-
-  return request<Dashboard>(
-    "/api/dashboard"
-  );
+export async function getDashboard(): Promise<Dashboard> {
+  return request<Dashboard>("/api/dashboard");
 }
 
 
-// ============================================================
-// DEMO
-// ============================================================
+// Demo
 
-export async function
-seedDemo(): Promise<unknown> {
-
+export async function seedDemo(): Promise<unknown> {
   return request(
     "/api/demo/seed",
     {
@@ -84,57 +56,39 @@ seedDemo(): Promise<unknown> {
 }
 
 
-// ============================================================
-// MARKET INTELLIGENCE
-// ============================================================
+// Market Intelligence
 
-export async function
-getMarketCountries(): Promise<MarketCountriesResponse> {
-
+export async function getMarketCountries(): Promise<MarketCountriesResponse> {
   return request<MarketCountriesResponse>(
     "/api/market/countries"
   );
 }
 
 
-export async function
-getMarketCountry(
+export async function getMarketCountry(
   countryCode: string
 ): Promise<MarketCountryResponse> {
-
   return request<MarketCountryResponse>(
-    `/api/market/country/${encodeURIComponent(
-      countryCode
-    )}`
+    `/api/market/country/${encodeURIComponent(countryCode)}`
   );
 }
 
 
-export async function
-getStrongestProducts(): Promise<StrongestProductsResponse> {
-
+export async function getStrongestProducts(): Promise<StrongestProductsResponse> {
   return request<StrongestProductsResponse>(
     "/api/market/strongest-products"
   );
 }
 
 
-export async function
-getMarketSignals(): Promise<MarketSignalsResponse> {
-
+export async function getMarketSignals(): Promise<MarketSignalsResponse> {
   return request<MarketSignalsResponse>(
     "/api/market/signals"
   );
 }
 
 
-// ============================================================
-// COMPLETE MARKET INTELLIGENCE
-// ============================================================
-
-export async function
-getMarketIntelligence() {
-
+export async function getMarketIntelligence() {
   return request(
     "/api/market/intelligence"
   );
