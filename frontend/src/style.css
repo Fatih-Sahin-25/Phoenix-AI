@@ -721,3 +721,295 @@ footer {
   }
 
 }
+/* ========================================================= */
+/* NAVIGATION */
+/* ========================================================= */
+
+nav a {
+  cursor: pointer;
+  display: block;
+  text-decoration: none;
+  user-select: none;
+}
+
+nav a:hover {
+  color: #fff;
+  background: #121720;
+}
+
+
+/* ========================================================= */
+/* FINANCE */
+/* ========================================================= */
+
+.finance-page {
+  margin-top: 28px;
+}
+
+.finance-hero {
+  padding: 28px;
+  border: 1px solid #1d232d;
+  border-radius: 15px;
+  background: #0d1118;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.finance-hero h2 {
+  font-size: 30px;
+  margin: 0 0 8px;
+}
+
+.finance-hero p:not(.eyebrow) {
+  color: #8d97a5;
+  max-width: 650px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.finance-mode {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 15px;
+  border: 1px solid #29303b;
+  border-radius: 10px;
+  color: #aeb8c5;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.finance-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.finance-card {
+  min-height: 165px;
+  padding: 20px;
+  background: #0d1118;
+  border: 1px solid #1d232d;
+  border-radius: 15px;
+}
+
+.finance-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #171d26;
+  color: #dfe6ef;
+  margin-bottom: 20px;
+}
+
+.finance-card > span {
+  display: block;
+  color: #7f8997;
+  font-size: 12px;
+}
+
+.finance-card h2 {
+  margin: 5px 0 9px;
+  font-size: 24px;
+}
+
+.finance-card small {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.finance-card small.known {
+  color: #82d69c;
+}
+
+.finance-card small.unknown {
+  color: #d2a85b;
+}
+
+.quality {
+  padding: 6px 10px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.quality.good {
+  background: #16251b;
+  color: #88dca0;
+}
+
+.quality.warning {
+  background: #282016;
+  color: #d7ae61;
+}
+
+.missing-data {
+  padding: 20px;
+  border: 1px solid #392d1f;
+  border-radius: 12px;
+  background: #17130e;
+}
+
+.missing-data strong {
+  color: #dcb56d;
+}
+
+.missing-data p {
+  color: #8e897e;
+}
+
+.missing-data ul {
+  color: #b6afa1;
+  line-height: 1.8;
+}
+
+.complete-data {
+  padding: 20px;
+  border: 1px solid #203528;
+  border-radius: 12px;
+  background: #101a14;
+}
+
+.complete-data strong {
+  color: #8edba3;
+}
+
+.complete-data p {
+  color: #89958d;
+}
+
+.finance-analysis {
+  display: grid;
+  gap: 0;
+}
+
+.finance-analysis > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 4px;
+  border-bottom: 1px solid #1b222b;
+}
+
+.finance-analysis span {
+  color: #7f8997;
+  font-size: 13px;
+}
+
+.finance-analysis strong {
+  font-size: 15px;
+}
+
+.finance-notice {
+  margin-top: 18px;
+  padding: 13px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid #242c36;
+  border-radius: 10px;
+  color: #8994a2;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.period {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.period > div {
+  padding: 17px;
+  border: 1px solid #202731;
+  border-radius: 11px;
+  background: #0a0d12;
+}
+
+.period span {
+  display: block;
+  color: #737e8d;
+  font-size: 11px;
+  margin-bottom: 7px;
+}
+
+.period strong {
+  font-size: 14px;
+}
+
+
+/* ========================================================= */
+/* COMING SOON */
+/* ========================================================= */
+
+.coming-soon {
+  margin-top: 28px;
+  min-height: 450px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid #1d232d;
+  border-radius: 15px;
+  background: #0d1118;
+}
+
+.coming-icon {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: #171d26;
+  margin-bottom: 22px;
+}
+
+.coming-soon h2 {
+  font-size: 30px;
+  margin: 0 0 10px;
+}
+
+.coming-soon > p:not(.eyebrow) {
+  color: #858f9d;
+  max-width: 500px;
+  line-height: 1.6;
+}
+
+.coming-soon > span {
+  margin-top: 10px;
+  color: #606b79;
+  font-size: 12px;
+}
+
+
+/* ========================================================= */
+/* RESPONSIVE FINANCE */
+/* ========================================================= */
+
+@media (max-width: 1100px) {
+  .finance-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .finance-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .finance-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .period {
+    grid-template-columns: 1fr;
+  }
+}
