@@ -6,115 +6,110 @@ import {
   RefreshCw,
   ShieldCheck,
   TrendingUp,
+  Package,
+  Wallet,
+  ShoppingCart,
+  Receipt,
+  CircleDollarSign,
 } from "lucide-react";
 
 import { getDashboard, seedDemo } from "./api";
-import type { Dashboard } from "./types";
+import type { Dashboard, Product } from "./types";
 
+type Page =
+  | "Overview"
+  | "Market Intelligence"
+  | "Products"
+  | "Sales"
+  | "Finance"
+  | "Strategies"
+  | "Reports";
 
-function money(
-  value: number | null | undefined
-) {
-  if (value == null) {
-    return "—";
-  }
+function money(value: number | null | undefined) {
+  if (value == null) return "—";
 
-  return new Intl.NumberFormat(
-    "de-DE",
-    {
-      style: "currency",
-      currency: "EUR",
-    }
-  ).format(value);
+  return new Intl.NumberFormat("de-DE", {
+    style: "currency",
+    currency: "EUR",
+  }).format(value);
 }
 
+function score(value: number | null | undefined) {
+  return value == null ? "—" : value.toFixed(1);
+}
 
 export default function App() {
-
-  const [
-    data,
-    setData
-  ] = useState<Dashboard | null>(null);
-
-  const [
-    loading,
-    setLoading
-  ] = useState(false);
-
-  const [
-    error,
-    setError
-  ] = useState("");
-
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [page, setPage] = useState<Page>("Overview");
 
   async function refresh() {
-
     setLoading(true);
     setError("");
 
     try {
-
-      const result =
-        await getDashboard();
-
+      const result = await getDashboard();
       setData(result);
-
     } catch (err) {
-
       setError(
         err instanceof Error
           ? err.message
           : "Phoenix Backend nicht erreichbar."
       );
-
     } finally {
-
       setLoading(false);
-
     }
   }
 
-
   async function startDemo() {
-
     setLoading(true);
     setError("");
 
     try {
-
       await seedDemo();
-
-      await refresh();
-
+      const result = await getDashboard();
+      setData(result);
     } catch (err) {
-
       setError(
         err instanceof Error
           ? err.message
           : "Demo konnte nicht gestartet werden."
       );
-
+    } finally {
       setLoading(false);
     }
   }
 
-
   useEffect(() => {
-
     refresh();
-
   }, []);
 
+  const products = data?.products ?? [];
+  const finance = data?.finance;
+  const report = data?.daily_report?.report ?? "";
 
-  const products =
-    data?.products ?? [];
+  let recommendation = "Keine Empfehlung verfügbar.";
 
-  const recommendations =
-    data?.recommendations ?? [];
+  if (report.includes("PHOENIX RECOMMENDATIONS")) {
+    recommendation =
+      report
+        .split("PHOENIX RECOMMENDATIONS")[1]
+        ?.split("ALERTS")[0]
+        ?.trim() || recommendation;
+  }
 
+  const navigation: Page[] = [
+    "Overview",
+    "Market Intelligence",
+    "Products",
+    "Sales",
+    "Finance",
+    "Strategies",
+    "Reports",
+  ];
 
   return (
-
     <div className="app">
 
       {/* SIDEBAR */}
@@ -122,65 +117,35 @@ export default function App() {
       <aside className="sidebar">
 
         <div className="brand">
-
           <div className="brand-mark">
             P
           </div>
 
           <div>
-
-            <strong>
-              Phoenix
-            </strong>
+            <strong>Phoenix</strong>
 
             <small>
-              AI v0.1
+              AI v{data?.system?.version ?? "0.1"}
             </small>
-
           </div>
-
         </div>
 
-
         <nav>
-
-          <a className="active">
-            Overview
-          </a>
-
-          <a>
-            Market Intelligence
-          </a>
-
-          <a>
-            Products
-          </a>
-
-          <a>
-            Sales
-          </a>
-
-          <a>
-            Finance
-          </a>
-
-          <a>
-            Strategies
-          </a>
-
-          <a>
-            Reports
-          </a>
-
+          {navigation.map((item) => (
+            <a
+              key={item}
+              className={page === item ? "active" : ""}
+              onClick={() => setPage(item)}
+            >
+              {item}
+            </a>
+          ))}
         </nav>
 
-
         <div className="side-note">
-
           <ShieldCheck size={18} />
 
           <div>
-
             <strong>
               Human controlled
             </strong>
@@ -189,13 +154,10 @@ export default function App() {
               Phoenix recommends.
               You decide.
             </small>
-
           </div>
-
         </div>
 
       </aside>
-
 
       {/* MAIN */}
 
@@ -204,22 +166,20 @@ export default function App() {
         <header className="topbar">
 
           <div>
-
             <p className="eyebrow">
               E-COMMERCE INTELLIGENCE
             </p>
 
             <h1>
-              Phoenix AI
+              {page}
             </h1>
 
             <p className="muted">
-              Your business intelligence
-              command center.
+              {page === "Overview"
+                ? "Your business intelligence command center."
+                : `${page} — Phoenix AI intelligence module.`}
             </p>
-
           </div>
-
 
           <div className="actions">
 
@@ -227,7 +187,7 @@ export default function App() {
               onClick={startDemo}
               disabled={loading}
             >
-              Start Demo
+              {loading ? "Loading..." : "Start Demo"}
             </button>
 
             <button
@@ -236,22 +196,16 @@ export default function App() {
               disabled={loading}
               title="Refresh"
             >
-
-              <RefreshCw
-                size={18}
-              />
-
+              <RefreshCw size={18} />
             </button>
 
           </div>
 
         </header>
 
-
         {/* ERROR */}
 
         {error && (
-
           <div className="error">
 
             <strong>
@@ -262,388 +216,43 @@ export default function App() {
               {error}
             </p>
 
-            <button
-              onClick={startDemo}
-            >
+            <button onClick={startDemo}>
               Start Demo Mode
             </button>
 
           </div>
-
         )}
 
+        {/* PAGE CONTENT */}
 
-        {/* HERO */}
-
-        <section className="hero-grid">
-
-          <div className="hero-card">
-
-            <div className="hero-icon">
-
-              <Brain
-                size={28}
-              />
-
-            </div>
-
-
-            <div>
-
-              <p className="eyebrow">
-                PHOENIX SIGNAL
-              </p>
-
-              <h2>
-                Decision intelligence,
-                not autopilot.
-              </h2>
-
-              <p>
-
-                Phoenix analyzes products,
-                sales, finance and market
-                signals while keeping every
-                purchase and sale under your
-                control.
-
-              </p>
-
-            </div>
-
-          </div>
-
-
-          <div className="status-card">
-
-            <span className="online-dot" />
-
-            SYSTEM ONLINE
-
-            <small>
-              Mode: READ ONLY
-            </small>
-
-          </div>
-
-        </section>
-
-
-        {/* METRICS */}
-
-        <section className="cards">
-
-          <Metric
-            title="Revenue today"
-            value={money(
-              data?.finance
-                ?.revenue
-                ?.value
-            )}
-            icon={<TrendingUp />}
+        {page === "Overview" && (
+          <Overview
+            data={data}
+            products={products}
+            finance={finance}
+            report={report}
+            recommendation={recommendation}
+            startDemo={startDemo}
           />
+        )}
 
-
-          <Metric
-            title="Profit today"
-            value={money(
-              data?.finance
-                ?.profit
-                ?.value
-            )}
-            icon={<Activity />}
+        {page === "Finance" && (
+          <FinancePage
+            data={data}
+            finance={finance}
           />
-
-
-          <Metric
-            title="Costs today"
-            value={money(
-              data?.finance
-                ?.total_costs
-                ?.value
-            )}
-            icon={<Globe2 />}
-          />
-
-
-          <Metric
-            title="Orders today"
-            value={String(
-              data?.finance
-                ?.orders
-                ?.value ?? "—"
-            )}
-            icon={<Brain />}
-          />
-
-        </section>
-
-
-        {/* PRODUCTS */}
-
-        <section className="panel">
-
-          <div className="panel-head">
-
-            <div>
-
-              <p className="eyebrow">
-                PRODUCT INTELLIGENCE
-              </p>
-
-              <h2>
-                What deserves your attention?
-              </h2>
-
-            </div>
-
-            <span className="tag">
-              Human review only
-            </span>
-
-          </div>
-
-
-          <div className="table">
-
-            <div className="row head">
-
-              <span>
-                Product
-              </span>
-
-              <span>
-                Score
-              </span>
-
-              <span>
-                Trend
-              </span>
-
-              <span>
-                Margin
-              </span>
-
-              <span>
-                Status
-              </span>
-
-            </div>
-
-
-            {products.length === 0 ? (
-
-              <div className="empty">
-
-                No product data yet.
-
-                <button
-                  onClick={startDemo}
-                >
-                  Load Demo Data
-                </button>
-
-              </div>
-
-            ) : (
-
-              products
-                .slice(0, 10)
-                .map(
-                  (product) => (
-
-                    <div
-                      className="row"
-                      key={
-                        product.product
-                      }
-                    >
-
-                      <strong>
-                        {product.product}
-                      </strong>
-
-                      <span className="score">
-                        {product
-                          .investment_score
-                          ?.toFixed(1)
-                          ?? "—"}
-                      </span>
-
-                      <span>
-                        {product
-                          .growth_percent != null
-                          ? `${product.growth_percent.toFixed(1)}%`
-                          : "—"}
-                      </span>
-
-                      <span>
-                        {product
-                          .margin_percent != null
-                          ? `${product.margin_percent.toFixed(1)}%`
-                          : "Unknown"}
-                      </span>
-
-                      <span className="status">
-                        {product.status
-                          ?? "WATCH"}
-                      </span>
-
-                    </div>
-
-                  )
-                )
-
-            )}
-
-          </div>
-
-        </section>
-
-
-        {/* LOWER GRID */}
-
-        <section className="lower">
-
-
-          {/* MARKET */}
-
-          <div className="panel">
-
-            <div className="panel-head">
-
-              <div>
-
-                <p className="eyebrow">
-                  GLOBAL MARKET
-                </p>
-
-                <h2>
-                  Product × Country
-                </h2>
-
-              </div>
-
-            </div>
-
-
-            <div className="map-placeholder">
-
-              <Globe2
-                size={40}
-              />
-
-              <strong>
-                Global Market Intelligence
-              </strong>
-
-              <span>
-                Live market data will be
-                connected here.
-              </span>
-
-              <div className="countries">
-
-                <span>🇩🇪 Germany</span>
-                <span>🇺🇸 USA</span>
-                <span>🇬🇧 UK</span>
-                <span>🇫🇷 France</span>
-                <span>🇪🇸 Spain</span>
-
-              </div>
-
-            </div>
-
-          </div>
-
-
-          {/* RECOMMENDATIONS */}
-
-          <div className="panel">
-
-            <div className="panel-head">
-
-              <div>
-
-                <p className="eyebrow">
-                  PHOENIX RECOMMENDATIONS
-                </p>
-
-                <h2>
-                  Next actions
-                </h2>
-
-              </div>
-
-            </div>
-
-
-            <div className="recommendations">
-
-              {recommendations.length === 0 ? (
-
-                <div className="empty">
-                  No recommendations yet.
-                </div>
-
-              ) : (
-
-                recommendations
-                  .slice(0, 5)
-                  .map(
-                    (recommendation) => (
-
-                      <div
-                        className="rec"
-                        key={
-                          recommendation.title
-                        }
-                      >
-
-                        <span
-                          className={`rec-dot ${
-                            recommendation
-                              .level
-                              .toLowerCase()
-                          }`}
-                        />
-
-                        <div>
-
-                          <strong>
-                            {
-                              recommendation.title
-                            }
-                          </strong>
-
-                          <p>
-                            {
-                              recommendation.body
-                            }
-                          </p>
-
-                        </div>
-
-                      </div>
-
-                    )
-                  )
-
-              )}
-
-            </div>
-
-          </div>
-
-        </section>
-
+        )}
+
+        {page !== "Overview" && page !== "Finance" && (
+          <ComingSoon page={page} />
+        )}
 
         {/* FOOTER */}
 
         <footer>
 
           <span>
-            Phoenix AI v0.1
+            Phoenix AI v{data?.system?.version ?? "0.1"}
           </span>
 
           <span>
@@ -657,12 +266,691 @@ export default function App() {
         </footer>
 
       </main>
-
     </div>
-
   );
 }
 
+
+/* ========================================================= */
+/* OVERVIEW */
+/* ========================================================= */
+
+function Overview({
+  data,
+  products,
+  finance,
+  report,
+  recommendation,
+  startDemo,
+}: {
+  data: Dashboard | null;
+  products: Product[];
+  finance: Dashboard["finance"];
+  report: string;
+  recommendation: string;
+  startDemo: () => void;
+}) {
+  return (
+    <>
+      {/* HERO */}
+
+      <section className="hero-grid">
+
+        <div className="hero-card">
+
+          <div className="hero-icon">
+            <Brain size={28} />
+          </div>
+
+          <div>
+
+            <p className="eyebrow">
+              PHOENIX SIGNAL
+            </p>
+
+            <h2>
+              Decision intelligence,
+              not autopilot.
+            </h2>
+
+            <p>
+              Phoenix analyzes products,
+              sales, finance and market
+              signals while keeping every
+              purchase and sale under your
+              control.
+            </p>
+
+          </div>
+
+        </div>
+
+        <div className="status-card">
+
+          <span className="online-dot" />
+
+          SYSTEM ONLINE
+
+          <small>
+            Mode: {data?.system?.mode ?? "READ ONLY"}
+          </small>
+
+        </div>
+
+      </section>
+
+
+      {/* METRICS */}
+
+      <section className="cards">
+
+        <Metric
+          title="Revenue today"
+          value={money(finance?.revenue?.value)}
+          icon={<TrendingUp />}
+        />
+
+        <Metric
+          title="Profit today"
+          value={money(finance?.profit?.value)}
+          icon={<Activity />}
+        />
+
+        <Metric
+          title="Costs today"
+          value={money(finance?.total_costs?.value)}
+          icon={<Globe2 />}
+        />
+
+        <Metric
+          title="Orders today"
+          value={String(finance?.orders?.value ?? "—")}
+          icon={<Brain />}
+        />
+
+      </section>
+
+
+      {/* PRODUCTS */}
+
+      <section className="panel">
+
+        <div className="panel-head">
+
+          <div>
+
+            <p className="eyebrow">
+              PRODUCT INTELLIGENCE
+            </p>
+
+            <h2>
+              What deserves your attention?
+            </h2>
+
+          </div>
+
+          <span className="tag">
+            Human review only
+          </span>
+
+        </div>
+
+        <div className="table">
+
+          <div className="row head">
+
+            <span>Product</span>
+            <span>Score</span>
+            <span>Trend</span>
+            <span>Margin</span>
+            <span>Inventory</span>
+            <span>Status</span>
+
+          </div>
+
+          {products.length === 0 ? (
+
+            <div className="empty">
+
+              <Package size={20} />
+
+              No product data yet.
+
+              <button onClick={startDemo}>
+                Load Demo Data
+              </button>
+
+            </div>
+
+          ) : (
+
+            products.slice(0, 10).map(
+              (product) => (
+
+                <div
+                  className="row"
+                  key={product.product}
+                >
+
+                  <strong>
+                    {product.product}
+                  </strong>
+
+                  <span className="score">
+                    {score(
+                      product.investment_score
+                    )}
+                  </span>
+
+                  <span>
+                    {product.growth_percent != null
+                      ? `${product.growth_percent.toFixed(1)}%`
+                      : "—"}
+                  </span>
+
+                  <span>
+                    {product.margin_percent != null
+                      ? `${product.margin_percent.toFixed(1)}%`
+                      : "Unknown"}
+                  </span>
+
+                  <span>
+                    {product.inventory ?? "—"}
+                  </span>
+
+                  <span className="status">
+                    {product.status ?? "WATCH"}
+                  </span>
+
+                </div>
+
+              )
+            )
+
+          )}
+
+        </div>
+
+      </section>
+
+
+      {/* LOWER */}
+
+      <section className="lower">
+
+        <div className="panel">
+
+          <div className="panel-head">
+
+            <div>
+
+              <p className="eyebrow">
+                GLOBAL MARKET
+              </p>
+
+              <h2>
+                Product × Country
+              </h2>
+
+            </div>
+
+          </div>
+
+          <div className="map-placeholder">
+
+            <Globe2 size={40} />
+
+            <strong>
+              Global Market Intelligence
+            </strong>
+
+            <span>
+              Live market data will be connected here.
+            </span>
+
+            <div className="countries">
+
+              <span>🇩🇪 Germany</span>
+              <span>🇺🇸 USA</span>
+              <span>🇬🇧 UK</span>
+              <span>🇫🇷 France</span>
+              <span>🇪🇸 Spain</span>
+
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <div className="panel">
+
+          <div className="panel-head">
+
+            <div>
+
+              <p className="eyebrow">
+                PHOENIX DAILY REPORT
+              </p>
+
+              <h2>
+                Next actions
+              </h2>
+
+            </div>
+
+          </div>
+
+          <div className="recommendation">
+
+            <span className="rec-dot" />
+
+            <div>
+
+              <strong>
+                Current Phoenix recommendation
+              </strong>
+
+              <p>
+                {recommendation}
+              </p>
+
+            </div>
+
+          </div>
+
+          {report && (
+            <details>
+
+              <summary>
+                Open full daily report
+              </summary>
+
+              <pre>
+                {report}
+              </pre>
+
+            </details>
+          )}
+
+        </div>
+
+      </section>
+    </>
+  );
+}
+
+
+/* ========================================================= */
+/* FINANCE PAGE */
+/* ========================================================= */
+
+function FinancePage({
+  data,
+  finance,
+}: {
+  data: Dashboard | null;
+  finance: Dashboard["finance"];
+}) {
+  const quality = finance?.data_quality;
+
+  return (
+    <div className="finance-page">
+
+      {/* FINANCE HEADER */}
+
+      <section className="finance-hero">
+
+        <div>
+
+          <p className="eyebrow">
+            PHOENIX FINANCE
+          </p>
+
+          <h2>
+            Financial Intelligence
+          </h2>
+
+          <p>
+            Phoenix monitors your business
+            finances and clearly separates
+            known data from missing data.
+          </p>
+
+        </div>
+
+        <div className="finance-mode">
+
+          <Wallet size={22} />
+
+          <span>
+            READ ONLY
+          </span>
+
+        </div>
+
+      </section>
+
+
+      {/* FINANCE CARDS */}
+
+      <section className="finance-cards">
+
+        <FinanceCard
+          title="Revenue"
+          value={money(finance?.revenue?.value)}
+          icon={<TrendingUp />}
+          state={finance?.revenue?.state}
+        />
+
+        <FinanceCard
+          title="Product Costs"
+          value={money(finance?.product_cost?.value)}
+          icon={<Package />}
+          state={finance?.product_cost?.state}
+        />
+
+        <FinanceCard
+          title="Marketing Spend"
+          value={money(finance?.marketing_spend?.value)}
+          icon={<Activity />}
+          state={finance?.marketing_spend?.state}
+        />
+
+        <FinanceCard
+          title="Other Costs"
+          value={money(finance?.other_costs?.value)}
+          icon={<Receipt />}
+          state={finance?.other_costs?.state}
+        />
+
+        <FinanceCard
+          title="Total Costs"
+          value={money(finance?.total_costs?.value)}
+          icon={<CircleDollarSign />}
+          state={finance?.total_costs?.state}
+        />
+
+        <FinanceCard
+          title="Profit"
+          value={money(finance?.profit?.value)}
+          icon={<TrendingUp />}
+          state={finance?.profit?.state}
+        />
+
+        <FinanceCard
+          title="Profit Margin"
+          value={
+            finance?.profit_margin?.value != null
+              ? `${finance.profit_margin.value.toFixed(1)}%`
+              : "—"
+          }
+          icon={<Activity />}
+          state={finance?.profit_margin?.state}
+        />
+
+        <FinanceCard
+          title="Orders"
+          value={String(finance?.orders?.value ?? "—")}
+          icon={<ShoppingCart />}
+          state={finance?.orders?.state}
+        />
+
+      </section>
+
+
+      {/* FINANCE ANALYSIS */}
+
+      <section className="lower">
+
+        <div className="panel">
+
+          <div className="panel-head">
+
+            <div>
+
+              <p className="eyebrow">
+                DATA QUALITY
+              </p>
+
+              <h2>
+                Finance data status
+              </h2>
+
+            </div>
+
+            <span
+              className={
+                quality?.state === "KNOWN"
+                  ? "quality good"
+                  : "quality warning"
+              }
+            >
+              {quality?.state ?? "UNKNOWN"}
+            </span>
+
+          </div>
+
+          {quality?.missing?.length ? (
+
+            <div className="missing-data">
+
+              <strong>
+                Phoenix needs more data
+              </strong>
+
+              <p>
+                The following financial values
+                are currently unavailable:
+              </p>
+
+              <ul>
+
+                {quality.missing.map(
+                  (item) => (
+                    <li key={item}>
+                      {item}
+                    </li>
+                  )
+                )}
+
+              </ul>
+
+            </div>
+
+          ) : (
+
+            <div className="complete-data">
+
+              <strong>
+                Finance data complete
+              </strong>
+
+              <p>
+                Phoenix has the financial
+                information required for
+                calculations.
+              </p>
+
+            </div>
+
+          )}
+
+        </div>
+
+
+        <div className="panel">
+
+          <div className="panel-head">
+
+            <div>
+
+              <p className="eyebrow">
+                PHOENIX ANALYSIS
+              </p>
+
+              <h2>
+                Current financial situation
+              </h2>
+
+            </div>
+
+          </div>
+
+          <div className="finance-analysis">
+
+            <div>
+              <span>Revenue</span>
+              <strong>
+                {money(finance?.revenue?.value)}
+              </strong>
+            </div>
+
+            <div>
+              <span>Marketing</span>
+              <strong>
+                {money(
+                  finance?.marketing_spend?.value
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>Other costs</span>
+              <strong>
+                {money(
+                  finance?.other_costs?.value
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>Profit</span>
+              <strong>
+                {money(finance?.profit?.value)}
+              </strong>
+            </div>
+
+          </div>
+
+          <div className="finance-notice">
+
+            <ShieldCheck size={18} />
+
+            <span>
+              Phoenix will never invent missing
+              financial data. Unknown values remain
+              marked as unknown until real data is
+              connected.
+            </span>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      {/* PERIOD */}
+
+      <section className="panel">
+
+        <div className="panel-head">
+
+          <div>
+
+            <p className="eyebrow">
+              REPORTING PERIOD
+            </p>
+
+            <h2>
+              Current period
+            </h2>
+
+          </div>
+
+        </div>
+
+        <div className="period">
+
+          <div>
+            <span>Start</span>
+            <strong>
+              {finance?.period?.start ?? "—"}
+            </strong>
+          </div>
+
+          <div>
+            <span>End</span>
+            <strong>
+              {finance?.period?.end ?? "—"}
+            </strong>
+          </div>
+
+          <div>
+            <span>System</span>
+            <strong>
+              {data?.system?.name ?? "Phoenix AI"}
+            </strong>
+          </div>
+
+        </div>
+
+      </section>
+
+    </div>
+  );
+}
+
+
+/* ========================================================= */
+/* FINANCE CARD */
+/* ========================================================= */
+
+function FinanceCard({
+  title,
+  value,
+  icon,
+  state,
+}: {
+  title: string;
+  value: string;
+  icon: React.ReactNode;
+  state?: string;
+}) {
+  return (
+    <div className="finance-card">
+
+      <div className="finance-card-icon">
+        {icon}
+      </div>
+
+      <span>
+        {title}
+      </span>
+
+      <h2>
+        {value}
+      </h2>
+
+      <small
+        className={
+          state === "KNOWN"
+            ? "known"
+            : "unknown"
+        }
+      >
+        {state ?? "UNKNOWN"}
+      </small>
+
+    </div>
+  );
+}
+
+
+/* ========================================================= */
+/* METRIC */
+/* ========================================================= */
 
 function Metric({
   title,
@@ -673,9 +961,7 @@ function Metric({
   value: string;
   icon: React.ReactNode;
 }) {
-
   return (
-
     <div className="metric">
 
       <div className="metric-icon">
@@ -691,6 +977,44 @@ function Metric({
       </h2>
 
     </div>
+  );
+}
 
+
+/* ========================================================= */
+/* COMING SOON */
+/* ========================================================= */
+
+function ComingSoon({
+  page,
+}: {
+  page: Page;
+}) {
+  return (
+    <section className="coming-soon">
+
+      <div className="coming-icon">
+        <Brain size={38} />
+      </div>
+
+      <p className="eyebrow">
+        PHOENIX MODULE
+      </p>
+
+      <h2>
+        {page}
+      </h2>
+
+      <p>
+        This Phoenix intelligence module
+        is prepared for the next development
+        phase.
+      </p>
+
+      <span>
+        Coming in the next version.
+      </span>
+
+    </section>
   );
 }
