@@ -14,6 +14,13 @@ import {
 } from "lucide-react";
 
 import {
+  ComposableMap,
+  Geographies,
+  Geography,
+  Marker,
+} from "react-simple-maps";
+
+import {
   getDashboard,
   getMarketIntelligence,
   seedDemo,
