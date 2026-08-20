@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+alert("PHOENIX TEST");
 import {
   Activity,
   Brain,
