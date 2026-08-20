@@ -1,10 +1,15 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
-import App from "./App";
-import "./style.css";
-
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+export default function App() {
+  return (
+    <div
+      style={{
+        padding: "50px",
+        fontSize: "40px",
+        color: "white",
+        background: "black",
+        minHeight: "100vh",
+      }}
+    >
+      PHOENIX TEST
+    </div>
+  );
+}
