@@ -1,6 +1,8 @@
 import type {
   Dashboard,
   MarketIntelligence,
+  SalesData,
+  StrategiesData,
 } from "./types";
 
 const API_URL =
@@ -32,15 +34,39 @@ async function request<T>(
   return response.json();
 }
 
+
 export async function getDashboard(): Promise<Dashboard> {
   return request<Dashboard>("/api/dashboard");
 }
+
 
 export async function getMarketIntelligence(): Promise<MarketIntelligence> {
   return request<MarketIntelligence>(
     "/api/market-intelligence"
   );
 }
+
+
+export async function getSales(): Promise<SalesData> {
+  return request<SalesData>(
+    "/api/sales"
+  );
+}
+
+
+export async function getStrategies(): Promise<StrategiesData> {
+  return request<StrategiesData>(
+    "/api/strategies"
+  );
+}
+
+
+export async function getDailyReport(): Promise<any> {
+  return request(
+    "/api/report/daily"
+  );
+}
+
 
 export async function seedDemo(): Promise<unknown> {
   return request(
