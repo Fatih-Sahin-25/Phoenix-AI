@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -8,10 +8,15 @@ from backend.demo import seed_demo_data
 from backend.finance_engine import calculate_finances
 from backend.product_engine import calculate_product_scores
 from backend.reports import generate_daily_report
+from backend.strategies import strategy_store
 
 
 router = APIRouter()
 
+
+# =========================================================
+# HEALTH
+# =========================================================
 
 @router.get("/health")
 def health():
@@ -22,6 +27,10 @@ def health():
         "mode": "READ_ONLY",
     }
 
+
+# =========================================================
+# DEMO
+# =========================================================
 
 @router.post("/demo/seed")
 def seed_demo(
@@ -36,6 +45,10 @@ def seed_demo(
     }
 
 
+# =========================================================
+# PRODUCTS
+# =========================================================
+
 @router.get("/products")
 def products(
     db: Session = Depends(get_db),
@@ -48,6 +61,10 @@ def products(
         "products": results,
     }
 
+
+# =========================================================
+# FINANCE
+# =========================================================
 
 @router.get("/finance")
 def finance(
@@ -65,6 +82,10 @@ def finance(
     }
 
 
+# =========================================================
+# DAILY REPORT
+# =========================================================
+
 @router.get("/report/daily")
 def daily_report(
     db: Session = Depends(get_db),
@@ -72,24 +93,360 @@ def daily_report(
     return generate_daily_report(db)
 
 
-# ---------------------------------------------------------
+# =========================================================
+# SALES
+# =========================================================
+
+@router.get("/sales")
+def sales(
+    db: Session = Depends(get_db),
+):
+    """
+    Sales intelligence based on demo orders and
+    product snapshots.
+
+    READ_ONLY:
+    Phoenix only observes and analyzes sales.
+    """
+
+    from backend.models import Order, ProductSnapshot, Product
+
+    today = date.today()
+
+    start_date = today - timedelta(days=6)
+
+    orders = (
+        db.query(Order)
+        .filter(
+            Order.created_at >= datetime.combine(
+                start_date,
+                datetime.min.time(),
+            )
+        )
+        .order_by(Order.created_at)
+        .all()
+    )
+
+    snapshots = (
+        db.query(ProductSnapshot)
+        .filter(
+            ProductSnapshot.captured_at
+            >= datetime.combine(
+                start_date,
+                datetime.min.time(),
+            )
+        )
+        .all()
+    )
+
+    products = db.query(Product).all()
+
+    # -----------------------------------------------------
+    # DAILY SALES
+    # -----------------------------------------------------
+
+    daily = {}
+
+    for order in orders:
+
+        day = order.created_at.date().isoformat()
+
+        if day not in daily:
+            daily[day] = {
+                "date": day,
+                "revenue": 0.0,
+                "orders": 0,
+            }
+
+        daily[day]["revenue"] += float(
+            order.total or 0
+        )
+
+        daily[day]["orders"] += 1
+
+    daily_sales = list(daily.values())
+
+    for item in daily_sales:
+        item["revenue"] = round(
+            item["revenue"],
+            2,
+        )
+
+    # -----------------------------------------------------
+    # PRODUCT SALES
+    # -----------------------------------------------------
+
+    product_map = {
+        product.id: product
+        for product in products
+    }
+
+    product_sales = {}
+
+    for snapshot in snapshots:
+
+        product = product_map.get(
+            snapshot.product_id
+        )
+
+        if product is None:
+            continue
+
+        name = product.title
+
+        if name not in product_sales:
+            product_sales[name] = {
+                "product": name,
+                "units_sold": 0,
+                "revenue": 0.0,
+            }
+
+        product_sales[name]["units_sold"] += (
+            snapshot.units_sold or 0
+        )
+
+        product_sales[name]["revenue"] += (
+            snapshot.revenue or 0
+        )
+
+    product_sales_list = list(
+        product_sales.values()
+    )
+
+    for item in product_sales_list:
+        item["revenue"] = round(
+            item["revenue"],
+            2,
+        )
+
+    product_sales_list.sort(
+        key=lambda item: item["revenue"],
+        reverse=True,
+    )
+
+    # -----------------------------------------------------
+    # SUMMARY
+    # -----------------------------------------------------
+
+    total_revenue = sum(
+        item["revenue"]
+        for item in daily_sales
+    )
+
+    total_orders = sum(
+        item["orders"]
+        for item in daily_sales
+    )
+
+    today_revenue = sum(
+        item["revenue"]
+        for item in daily_sales
+        if item["date"] == today.isoformat()
+    )
+
+    today_orders = sum(
+        item["orders"]
+        for item in daily_sales
+        if item["date"] == today.isoformat()
+    )
+
+    previous_revenue = (
+        total_revenue - today_revenue
+    )
+
+    if previous_revenue > 0:
+        growth_percent = (
+            (
+                today_revenue
+                - previous_revenue / 6
+            )
+            / (previous_revenue / 6)
+        ) * 100
+    else:
+        growth_percent = 0
+
+    return {
+        "mode": "DEMO MODE",
+        "data_source": "SYNTHETIC DEMO DATA",
+        "period": {
+            "start": start_date.isoformat(),
+            "end": today.isoformat(),
+        },
+        "summary": {
+            "total_revenue": round(
+                total_revenue,
+                2,
+            ),
+            "total_orders": total_orders,
+            "today_revenue": round(
+                today_revenue,
+                2,
+            ),
+            "today_orders": today_orders,
+            "growth_percent": round(
+                growth_percent,
+                1,
+            ),
+        },
+        "daily_sales": daily_sales,
+        "product_sales": product_sales_list,
+    }
+
+
+# =========================================================
+# STRATEGIES
+# =========================================================
+
+@router.get("/strategies")
+def strategies(
+    db: Session = Depends(get_db),
+):
+    """
+    Phoenix strategy intelligence.
+
+    Strategies currently operate in READ_ONLY mode.
+    They generate analysis and recommendations but
+    never execute business actions.
+    """
+
+    products = calculate_product_scores(db)
+
+    # -----------------------------------------------------
+    # CREATE DEFAULT DEMO STRATEGIES
+    # -----------------------------------------------------
+
+    if not strategy_store.list():
+
+        strategy_store.add(
+            name="High Margin",
+            description=(
+                "Prioritize products with strong "
+                "profit margins."
+            ),
+            rules={
+                "min_margin_percent": 60,
+                "margin_bonus": 10,
+            },
+        )
+
+        strategy_store.add(
+            name="Growth Hunter",
+            description=(
+                "Prioritize products with strong "
+                "sales growth."
+            ),
+            rules={
+                "min_growth_percent": 15,
+                "trend_bonus": 10,
+            },
+        )
+
+        strategy_store.add(
+            name="Inventory Protection",
+            description=(
+                "Monitor products with low inventory "
+                "before scaling."
+            ),
+            rules={
+                "min_margin_percent": 50,
+                "margin_bonus": 5,
+            },
+        )
+
+    strategy_results = []
+
+    for strategy in strategy_store.list():
+
+        matched_products = []
+
+        for product in products:
+
+            bonus = strategy_store.score_bonus(
+                product
+            )
+
+            if bonus > 0:
+                matched_products.append({
+                    "product": product.get(
+                        "product",
+                        "Unknown",
+                    ),
+                    "score_bonus": bonus,
+                })
+
+        strategy_results.append({
+            "name": strategy.name,
+            "description": strategy.description,
+            "rules": strategy.rules,
+            "enabled": strategy.enabled,
+            "created_at": strategy.created_at,
+            "matched_products": matched_products,
+        })
+
+    # -----------------------------------------------------
+    # PRODUCT STRATEGY RANKING
+    # -----------------------------------------------------
+
+    ranked_products = []
+
+    for product in products:
+
+        bonus = strategy_store.score_bonus(
+            product
+        )
+
+        base_score = float(
+            product.get(
+                "investment_score",
+                0,
+            )
+            or 0
+        )
+
+        final_score = min(
+            100,
+            base_score + bonus,
+        )
+
+        ranked_products.append({
+            "product": product.get(
+                "product",
+                "Unknown",
+            ),
+            "base_score": base_score,
+            "strategy_bonus": bonus,
+            "final_score": round(
+                final_score,
+                1,
+            ),
+            "status": product.get(
+                "status",
+                "WATCH",
+            ),
+        })
+
+    ranked_products.sort(
+        key=lambda item: item["final_score"],
+        reverse=True,
+    )
+
+    return {
+        "mode": "DEMO MODE",
+        "data_source": "SYNTHETIC DEMO DATA",
+        "strategies": strategy_results,
+        "product_ranking": ranked_products,
+        "read_only": True,
+    }
+
+
+# =========================================================
 # MARKET INTELLIGENCE
-# ---------------------------------------------------------
+# =========================================================
 
 @router.get("/market-intelligence")
 def market_intelligence(
     db: Session = Depends(get_db),
 ):
-    """
-    Demo market intelligence.
-
-    Each country contains the product with the strongest
-    current opportunity and Phoenix's estimated success
-    probability.
-
-    This is clearly marked as synthetic demo data.
-    """
-
     countries = [
         {
             "country": "Germany",
@@ -283,9 +640,9 @@ def market_intelligence(
     }
 
 
-# ---------------------------------------------------------
+# =========================================================
 # DASHBOARD
-# ---------------------------------------------------------
+# =========================================================
 
 @router.get("/dashboard")
 def dashboard(
