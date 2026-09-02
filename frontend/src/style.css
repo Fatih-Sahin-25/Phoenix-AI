@@ -1,1690 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  Activity,
-  Brain,
-  Globe2,
-  RefreshCw,
-  ShieldCheck,
-  TrendingUp,
-  Package,
-  Wallet,
-  ShoppingCart,
-  Receipt,
-  CircleDollarSign,
-  Zap,
-  Target,
-  MapPin,
-  ArrowUpRight,
-  Search,
-  BarChart3,
-  AlertTriangle,
-  CheckCircle2,
-} from "lucide-react";
-
-import {
-  ComposableMap,
-  Geographies,
-  Geography,
-  Marker,
-} from "react-simple-maps";
-
-import {
-  getDashboard,
-  getMarketIntelligence,
-  seedDemo,
-} from "./api";
-
-import type {
-  Dashboard,
-  Product,
-  MarketCountry,
-  MarketIntelligence,
-} from "./types";
-
-type Page =
-  | "Overview"
-  | "Market Intelligence"
-  | "Products"
-  | "Sales"
-  | "Finance"
-  | "Strategies"
-  | "Reports";
-
-const navigation: Page[] = [
-  "Overview",
-  "Market Intelligence",
-  "Products",
-  "Sales",
-  "Finance",
-  "Strategies",
-  "Reports",
-];
-
-const GEO_URL =
-  "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json"; 
- 
-function money(value: number | null | undefined) { 
-  if (value == null) return "—"; 
- 
-  return new Intl.NumberFormat("de-DE", { 
-    style: "currency", 
-    currency: "EUR", 
-  }).format(value); 
-} 
- 
-function percent(value: number | null | undefined) { 
-  if (value == null) return "—"; 
- 
-  return `${value.toFixed(1)}%`; 
-} 
- 
-function score(value: number | null | undefined) { 
-  if (value == null) return "—"; 
- 
-  return value.toFixed(1); 
-} 
- 
-export default function App() { 
-  const [data, setData] = useState<Dashboard | null>(null); 
-  const [marketData, setMarketData] = 
-    useState<MarketIntelligence | null>(null); 
- 
-  const [loading, setLoading] = useState(false); 
-  const [error, setError] = useState(""); 
-  const [page, setPage] = useState<Page>("Market Intelligence"); 
- 
-  async function refresh() { 
-    setLoading(true); 
-    setError(""); 
- 
-    try { 
-      const dashboard = await getDashboard(); 
-      setData(dashboard); 
- 
-      try { 
-        const market = await getMarketIntelligence(); 
-        setMarketData(market); 
-      } catch { 
-        setMarketData(null); 
-      } 
-    } catch (err) { 
-      setError( 
-        err instanceof Error 
-          ? err.message 
-          : "Phoenix Backend nicht erreichbar." 
-      ); 
-    } finally { 
-      setLoading(false); 
-    } 
-  } 
- 
-  async function startDemo() { 
-    setLoading(true); 
-    setError(""); 
- 
-    try { 
-      await seedDemo(); 
-      await refresh(); 
-    } catch (err) { 
-      setError( 
-        err instanceof Error 
-          ? err.message 
-          : "Demo konnte nicht gestartet werden." 
-      ); 
-      setLoading(false); 
-    } 
-  } 
- 
-  useEffect(() => { 
-    refresh(); 
-  }, []); 
- 
-  const products = data?.products ?? []; 
-  const finance = data?.finance; 
- 
-  return ( 
-    <div className="app"> 
-      <aside className="sidebar"> 
-        <div className="brand"> 
-          <div className="brand-mark">P</div> 
- 
-          <div> 
-            <strong>Phoenix</strong> 
-            <small> 
-              AI v{data?.system?.version ?? "0.1"} 
-            </small> 
-          </div> 
-        </div> 
- 
-        <nav> 
-          {navigation.map((item) => ( 
-            <button 
-              key={item} 
-              type="button" 
-              className={`nav-item ${ 
-                page === item ? "active" : "" 
-              }`} 
-              onClick={() => setPage(item)} 
-            > 
-              {item} 
-            </button> 
-          ))} 
-        </nav> 
- 
-        <div className="side-note"> 
-          <ShieldCheck size={18} /> 
- 
-          <div> 
-            <strong>Human controlled</strong> 
- 
-            <small> 
-              Phoenix recommends. 
-              <br /> 
-              You decide. 
-            </small> 
-          </div> 
-        </div> 
-      </aside> 
- 
-      <main> 
-        <header className="topbar"> 
-          <div> 
-            <p className="eyebrow"> 
-              E-COMMERCE INTELLIGENCE 
-            </p> 
- 
-            <h1>{page}</h1> 
- 
-            <p className="muted"> 
-              {page === "Market Intelligence" 
-                ? "Discover where the next profitable market opportunity is hiding." 
-                : `${page} — Phoenix AI intelligence module.`} 
-            </p> 
-          </div> 
- 
-          <div className="actions"> 
-            <button 
-              type="button" 
-              onClick={startDemo} 
-              disabled={loading} 
-            > 
-              {loading ? "Loading..." : "Start Demo"} 
-            </button> 
- 
-            <button 
-              type="button" 
-              className="icon-btn" 
-              onClick={refresh} 
-              disabled={loading} 
-              title="Refresh" 
-            > 
-              <RefreshCw size={18} /> 
-            </button> 
-          </div> 
-        </header> 
- 
-        {error && ( 
-          <div className="error"> 
-            <strong> 
-              Phoenix connection error 
-            </strong> 
- 
-            <p>{error}</p> 
- 
-            <button 
-              type="button" 
-              onClick={startDemo} 
-            > 
-              Start Demo Mode 
-            </button> 
-          </div> 
-        )} 
- 
-        {page === "Overview" && ( 
-          <Overview 
-            data={data} 
-            products={products} 
-            finance={finance} 
-            startDemo={startDemo} 
-          /> 
-        )} 
- 
-        {page === "Market Intelligence" && ( 
-          <MarketIntelligencePage 
-            marketData={marketData} 
-            loading={loading} 
-            refresh={refresh} 
-          /> 
-        )} 
- 
-        {page === "Finance" && ( 
-          <FinancePage 
-            data={data} 
-            finance={finance} 
-          /> 
-        )} 
- 
-        {page === "Products" && ( 
-          <ProductsPage 
-            products={products} 
-          /> 
-        )} 
- 
-        {page === "Sales" && ( 
-          <ComingSoon 
-            page="Sales" 
-            icon={<ShoppingCart size={40} />} 
-          /> 
-        )} 
- 
-        {page === "Strategies" && ( 
-          <ComingSoon 
-            page="Strategies" 
-            icon={<Brain size={40} />} 
-          /> 
-        )} 
- 
-        {page === "Reports" && ( 
-          <ComingSoon 
-            page="Reports" 
-            icon={<Receipt size={40} />} 
-          /> 
-        )} 
- 
-        <footer> 
-          <span> 
-            Phoenix AI v 
-            {data?.system?.version ?? "0.1"} 
-          </span> 
- 
-          <span>READ ONLY</span> 
- 
-          <span> 
-            Human decision required 
-          </span> 
-        </footer> 
-      </main> 
-    </div> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* MARKET INTELLIGENCE */ 
-/* ================================================= */ 
- 
-function MarketIntelligencePage({ 
-  marketData, 
-  loading, 
-  refresh, 
-}: { 
-  marketData: MarketIntelligence | null; 
-  loading: boolean; 
-  refresh: () => void; 
-}) { 
-  const countries = marketData?.countries ?? []; 
- 
-  const strongest = useMemo(() => { 
-    if (!countries.length) return []; 
- 
-    const sorted = [...countries].sort( 
-      (a, b) => 
-        b.opportunity_score - 
-        a.opportunity_score 
-    ); 
- 
-    return sorted.slice(0, 5); 
-  }, [countries]); 
- 
-  const averageSuccess = useMemo(() => { 
-    if (!countries.length) return 0; 
- 
-    return ( 
-      countries.reduce( 
-        (sum, country) => 
-          sum + country.success_probability, 
-        0 
-      ) / countries.length 
-    ); 
-  }, [countries]); 
- 
-  const averageGrowth = useMemo(() => { 
-    if (!countries.length) return 0; 
- 
-    return ( 
-      countries.reduce( 
-        (sum, country) => 
-          sum + country.growth_percent, 
-        0 
-      ) / countries.length 
-    ); 
-  }, [countries]); 
- 
-  return ( 
-    <div className="market-page"> 
- 
-      {/* HERO */} 
- 
-      <section className="market-intelligence-hero"> 
-        <div className="market-hero-content"> 
-          <div className="hero-icon"> 
-            <Globe2 size={30} /> 
-          </div> 
- 
-          <div> 
-            <p className="eyebrow"> 
-              PHOENIX MARKET INTELLIGENCE 
-            </p> 
- 
-            <h2> 
-              Find the next market 
-              worth entering. 
-            </h2> 
- 
-            <p> 
-              Phoenix scans market signals, 
-              product demand, growth, 
-              competition and expected 
-              profitability to identify 
-              promising opportunities. 
-            </p> 
-          </div> 
-        </div> 
- 
-        <div className="market-live-status"> 
-          <span className="online-dot" /> 
- 
-          <div> 
-            <strong>MARKET ENGINE ONLINE</strong> 
- 
-            <small> 
-              Monitoring{" "} 
-              {marketData?.count ?? 0} markets 
-            </small> 
-          </div> 
-        </div> 
-      </section> 
- 
-      {/* KPI STRIP */} 
- 
-      <section className="market-kpis"> 
- 
-        <MarketKPI 
-          icon={<Globe2 />} 
-          label="Markets analyzed" 
-          value={String( 
-            marketData?.count ?? 0 
-          )} 
-        /> 
- 
-        <MarketKPI 
-          icon={<Target />} 
-          label="Avg. AI success" 
-          value={`${averageSuccess.toFixed( 
-            1 
-          )}%`} 
-        /> 
- 
-        <MarketKPI 
-          icon={<TrendingUp />} 
-          label="Avg. growth" 
-          value={`${averageGrowth.toFixed( 
-            1 
-          )}%`} 
-        /> 
- 
-        <MarketKPI 
-          icon={<Zap />} 
-          label="Top opportunity" 
-          value={ 
-            strongest[0] 
-              ? strongest[0].opportunity_score.toFixed( 
-                  1 
-                ) 
-              : "—" 
-          } 
-        /> 
-      </section> 
- 
-      {/* MAP + TOP OPPORTUNITIES */} 
- 
-      <section className="market-grid"> 
- 
-        <div className="panel map-panel"> 
- 
-          <div className="panel-head"> 
- 
-            <div> 
-              <p className="eyebrow"> 
-                GLOBAL MARKET SCAN 
-              </p> 
- 
-              <h2> 
-                Opportunity World Map 
-              </h2> 
-            </div> 
- 
-            <span className="tag"> 
-              LIVE ENGINE 
-            </span> 
-          </div> 
- 
-          <div className="real-world-map"> 
- 
-            <ComposableMap 
-              projectionConfig={{ 
-                scale: 145, 
-              }} 
-              style={{ 
-                width: "100%", 
-                height: "100%", 
-              }} 
-            > 
-              <Geographies geography={GEO_URL}> 
-                {({ geographies }) => 
-                  geographies.map((geo) => ( 
-                    <Geography 
-                      key={geo.rsmKey} 
-                      geography={geo} 
-                      style={{ 
-                        default: { 
-                          fill: "#101826", 
-                          stroke: 
-                            "rgba(255,255,255,0.08)", 
-                          strokeWidth: 0.5, 
-                          outline: "none", 
-                        }, 
-                        hover: { 
-                          fill: "#18263a", 
-                          outline: "none", 
-                        }, 
-                        pressed: { 
-                          fill: "#18263a", 
-                          outline: "none", 
-                        }, 
-                      }} 
-                    /> 
-                  )) 
-                } 
-              </Geographies> 
- 
-              {countries.map( 
-                (country, index) => { 
- 
-                  const coordinates = 
-                    getCountryCoordinates( 
-                      country.country_code, 
-                      index 
-                    ); 
- 
-                  return ( 
-                    <Marker 
-                      key={ 
-                        country.country_code 
-                      } 
-                      coordinates={ 
-                        coordinates 
-                      } 
-                    > 
-                      <g 
-                        className="map-marker" 
-                        style={{ 
-                          cursor: 
-                            "pointer", 
-                        }} 
-                      > 
-                        <circle 
-                          r={7} 
-                          className="map-pulse" 
-                        /> 
- 
-                        <circle 
-                          r={3.5} 
-                          className="map-core" 
-                        /> 
- 
-                        <text 
-                          textAnchor="middle" 
-                          y={-12} 
-                          className="map-label" 
-                        > 
-                          { 
-                            country.country_code 
-                          } 
-                        </text> 
-                      </g> 
-                    </Marker> 
-                  ); 
-                } 
-              )} 
-            </ComposableMap> 
- 
-            <div className="map-overlay"> 
-              <div> 
-                <span> 
-                  <span className="legend-dot" /> 
-                  Phoenix opportunity 
-                </span> 
- 
-                <span> 
-                  <span className="legend-dot weak" /> 
-                  Market signal 
-                </span> 
-              </div> 
-            </div> 
-          </div> 
- 
-          <div className="map-footer"> 
-            <MapPin size={16} /> 
- 
-            <span> 
-              Each signal represents a 
-              market opportunity detected 
-              by Phoenix. 
-            </span> 
-          </div> 
- 
-          <p className="map-disclaimer"> 
-            Current visualization uses demo 
-            market intelligence data. Real 
-            external market providers can be 
-            connected in the next development 
-            phase. 
-          </p> 
-        </div> 
- 
-        {/* TOP OPPORTUNITIES */} 
- 
-        <div className="panel opportunity-panel"> 
- 
-          <div className="panel-head"> 
- 
-            <div> 
-              <p className="eyebrow"> 
-                PHOENIX RANKING 
-              </p> 
- 
-              <h2> 
-                Strongest opportunities 
-              </h2> 
-            </div> 
- 
-            <Target size={22} /> 
-          </div> 
- 
-          {strongest.length === 0 ? ( 
-            <div className="empty"> 
-              <AlertTriangle size={22} /> 
- 
-              <p> 
-                No market data available. 
-              </p> 
- 
-              <button 
-                type="button" 
-                onClick={refresh} 
-                disabled={loading} 
-              > 
-                Refresh Market Data 
-              </button> 
-            </div> 
-          ) : ( 
-            <div className="strongest-list"> 
- 
-              {strongest.map( 
-                (country, index) => ( 
-                  <OpportunityCard 
-                    key={ 
-                      country.country_code 
-                    } 
-                    country={country} 
-                    rank={index + 1} 
-                  /> 
-                ) 
-              )} 
- 
-            </div> 
-          )} 
-        </div> 
-      </section> 
- 
-      {/* LIVE MARKET INTELLIGENCE */} 
- 
-      <section className="panel live-intelligence"> 
- 
-        <div className="panel-head"> 
- 
-          <div> 
-            <p className="eyebrow"> 
-              LIVE MARKET INTELLIGENCE 
-            </p> 
- 
-            <h2> 
-              What Phoenix is monitoring 
-            </h2> 
- 
-            <p className="panel-description"> 
-              Phoenix continuously evaluates 
-              the signals that determine 
-              whether a market is attractive. 
-            </p> 
-          </div> 
- 
-          <div className="live-badge"> 
-            <span className="online-dot" /> 
-            MONITORING 
-          </div> 
-        </div> 
- 
-        <div className="intelligence-grid"> 
- 
-          <IntelligenceItem 
-            icon={<Search />} 
-            title="Demand" 
-            text="Phoenix evaluates customer demand and identifies products with strong market pull." 
-          /> 
- 
-          <IntelligenceItem 
-            icon={<TrendingUp />} 
-            title="Growth" 
-            text="Phoenix looks for markets where demand is accelerating rather than simply already being large." 
-          /> 
- 
-          <IntelligenceItem 
-            icon={<CircleDollarSign />} 
-            title="Margin" 
-            text="Expected margin is considered so that high demand does not automatically become a bad investment." 
-          /> 
- 
-          <IntelligenceItem 
-            icon={<ShieldCheck />} 
-            title="Competition" 
-            text="Phoenix evaluates competitive pressure and avoids treating crowded markets as automatically attractive." 
-          /> 
- 
-          <IntelligenceItem 
-            icon={<BarChart3 />} 
-            title="Success probability" 
-            text="Signals are combined into an estimated probability that the product can perform successfully." 
-          /> 
- 
-          <IntelligenceItem 
-            icon={<Target />} 
-            title="Opportunity score" 
-            text="Phoenix combines multiple market signals into one decision-support score." 
-          /> 
-        </div> 
-      </section> 
- 
-      {/* MARKET TABLE */} 
- 
-      <section className="panel"> 
- 
-        <div className="panel-head"> 
- 
-          <div> 
-            <p className="eyebrow"> 
-              MARKET INTELLIGENCE DATABASE 
-            </p> 
- 
-            <h2> 
-              Country opportunities 
-            </h2> 
-          </div> 
- 
-          <span className="tag"> 
-            {countries.length} MARKETS 
-          </span> 
-        </div> 
- 
-        <div className="market-table"> 
- 
-          <div className="market-row market-head"> 
- 
-            <span>Country</span> 
- 
-            <span>Best Product</span> 
- 
-            <span>AI Success</span> 
- 
-            <span>Opportunity</span> 
- 
-            <span>Growth</span> 
- 
-            <span>Competition</span> 
-          </div> 
- 
-          {countries.map((country) => ( 
-            <div 
-              className="market-row" 
-              key={ 
-                country.country_code 
-              } 
-            > 
-              <div className="country-name"> 
-                <strong> 
-                  {country.country} 
-                </strong> 
- 
-                <small> 
-                  {country.country_code} 
-                </small> 
-              </div> 
- 
-              <span> 
-                {country.best_product} 
-              </span> 
- 
-              <span className="score"> 
-                {country.success_probability}% 
-              </span> 
- 
-              <span className="score opportunity-score"> 
-                {country.opportunity_score} 
-              </span> 
- 
-              <span> 
-                {country.growth_percent}% 
-              </span> 
- 
-              <span> 
-                {country.competition} 
-              </span> 
-            </div> 
-          ))} 
- 
-        </div> 
-      </section> 
-    </div> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* MARKET KPI */ 
-/* ================================================= */ 
- 
-function MarketKPI({ 
-  icon, 
-  label, 
-  value, 
-}: { 
-  icon: React.ReactNode; 
-  label: string; 
-  value: string; 
-}) { 
-  return ( 
-    <div className="market-kpi"> 
-      <div className="market-kpi-icon"> 
-        {icon} 
-      </div> 
- 
-      <div> 
-        <span>{label}</span> 
-        <strong>{value}</strong> 
-      </div> 
-    </div> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* OPPORTUNITY CARD */ 
-/* ================================================= */ 
- 
-function OpportunityCard({ 
-  country, 
-  rank, 
-}: { 
-  country: MarketCountry; 
-  rank: number; 
-}) { 
-  return ( 
-    <div className="opportunity-card"> 
- 
-      <div className="rank"> 
-        #{rank} 
-      </div> 
- 
-      <div className="opportunity-icon"> 
-        <Package size={20} /> 
-      </div> 
- 
-      <div className="opportunity-info"> 
- 
-        <span> 
-          {country.country} 
-        </span> 
- 
-        <strong> 
-          {country.best_product} 
-        </strong> 
- 
-        <small> 
-          {country.recommendation} 
-        </small> 
-      </div> 
- 
-      <div className="opportunity-score-box"> 
- 
-        <strong> 
-          {country.opportunity_score} 
-        </strong> 
- 
-        <span> 
-          SCORE 
-        </span> 
-      </div> 
- 
-      <ArrowUpRight 
-        size={17} 
-        className="arrow" 
-      /> 
-    </div> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* COUNTRY COORDINATES */ 
-/* ================================================= */ 
- 
-function getCountryCoordinates( 
-  code: string, 
-  index: number 
-): [number, number] { 
-  const coordinates: Record< 
-    string, 
-    [number, number] 
-  > = { 
-    US: [-100, 39], 
-    CA: [-106, 56], 
-    MX: [-102, 23], 
-    BR: [-51, -10], 
-    AR: [-64, -34], 
-    GB: [-3, 55], 
-    DE: [10, 51], 
-    FR: [2, 46], 
-    ES: [-4, 40], 
-    IT: [12, 42], 
-    NL: [5, 52], 
-    TR: [35, 39], 
-    SA: [45, 24], 
-    AE: [54, 24], 
-    IN: [78, 21], 
-    CN: [104, 35], 
-    JP: [138, 36], 
-    KR: [127, 36], 
-    AU: [134, -25], 
-    ID: [118, -2], 
-    SG: [103, 1], 
-    ZA: [24, -29], 
-  }; 
- 
-  if (coordinates[code]) { 
-    return coordinates[code]; 
-  } 
- 
-  const fallback: [number, number][] = [ 
-    [10, 50], 
-    [20, 30], 
-    [30, 40], 
-    [50, 20], 
-    [70, 30], 
-    [90, 10], 
-    [110, 30], 
-    [130, 20], 
-  ]; 
- 
-  return fallback[ 
-    index % fallback.length 
-  ]; 
-} 
- 
-/* ================================================= */ 
-/* INTELLIGENCE ITEM */ 
-/* ================================================= */ 
- 
-function IntelligenceItem({ 
-  icon, 
-  title, 
-  text, 
-}: { 
-  icon: React.ReactNode; 
-  title: string; 
-  text: string; 
-}) { 
-  return ( 
-    <div className="intelligence-item"> 
- 
-      <div className="intelligence-icon"> 
-        {icon} 
-      </div> 
- 
-      <div> 
-        <strong>{title}</strong> 
- 
-        <p>{text}</p> 
-      </div> 
-    </div> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* OVERVIEW */ 
-/* ================================================= */ 
- 
-function Overview({ 
-  data, 
-  products, 
-  finance, 
-  startDemo, 
-}: { 
-  data: Dashboard | null; 
-  products: Product[]; 
-  finance: Dashboard["finance"]; 
-  startDemo: () => void; 
-}) { 
-  return ( 
-    <> 
-      <section className="hero-grid"> 
- 
-        <div className="hero-card"> 
- 
-          <div className="hero-icon"> 
-            <Brain size={28} /> 
-          </div> 
- 
-          <div> 
-            <p className="eyebrow"> 
-              PHOENIX SIGNAL 
-            </p> 
- 
-            <h2> 
-              Decision intelligence, 
-              not autopilot. 
-            </h2> 
- 
-            <p> 
-              Phoenix analyzes products, 
-              sales, finance and market 
-              signals while keeping every 
-              purchase and sale under your 
-              control. 
-            </p> 
-          </div> 
-        </div> 
- 
-        <div className="status-card"> 
- 
-          <span className="online-dot" /> 
- 
-          SYSTEM ONLINE 
- 
-          <small> 
-            Mode:{" "} 
-            {data?.system?.mode ?? 
-              "READ ONLY"} 
-          </small> 
-        </div> 
-      </section> 
- 
-      <section className="cards"> 
- 
-        <Metric 
-          title="Revenue today" 
-          value={money( 
-            finance?.revenue?.value 
-          )} 
-          icon={<TrendingUp />} 
-        /> 
- 
-        <Metric 
-          title="Profit today" 
-          value={money( 
-            finance?.profit?.value 
-          )} 
-          icon={<Activity />} 
-        /> 
- 
-        <Metric 
-          title="Costs today" 
-          value={money( 
-            finance?.total_costs?.value 
-          )} 
-          icon={<Globe2 />} 
-        /> 
- 
-        <Metric 
-          title="Orders today" 
-          value={String( 
-            finance?.orders?.value ?? "—" 
-          )} 
-          icon={<ShoppingCart />} 
-        /> 
-      </section> 
- 
-      <section className="panel"> 
- 
-        <div className="panel-head"> 
- 
-          <div> 
-            <p className="eyebrow"> 
-              PRODUCT INTELLIGENCE 
-            </p> 
- 
-            <h2> 
-              What deserves your attention? 
-            </h2> 
-          </div> 
- 
-          <span className="tag"> 
-            Human review only 
-          </span> 
-        </div> 
- 
-        <div className="table"> 
- 
-          <div className="row head"> 
-            <span>Product</span> 
-            <span>Score</span> 
-            <span>Trend</span> 
-            <span>Margin</span> 
-            <span>Inventory</span> 
-            <span>Status</span> 
-          </div> 
- 
-          {products.length === 0 ? ( 
-            <div className="empty"> 
- 
-              <Package size={20} /> 
- 
-              No product data yet. 
- 
-              <button 
-                type="button" 
-                onClick={startDemo} 
-              > 
-                Load Demo Data 
-              </button> 
-            </div> 
-          ) : ( 
-            products 
-              .slice(0, 10) 
-              .map((product) => ( 
-                <div 
-                  className="row" 
-                  key={product.product} 
-                > 
-                  <strong> 
-                    {product.product} 
-                  </strong> 
- 
-                  <span className="score"> 
-                    {score( 
-                      product.investment_score 
-                    )} 
-                  </span> 
- 
-                  <span> 
-                    {percent( 
-                      product.growth_percent 
-                    )} 
-                  </span> 
- 
-                  <span> 
-                    {percent( 
-                      product.margin_percent 
-                    )} 
-                  </span> 
- 
-                  <span> 
-                    {product.inventory ?? 
-                      "—"} 
-                  </span> 
- 
-                  <span className="status"> 
-                    {product.status ?? 
-                      "WATCH"} 
-                  </span> 
-                </div> 
-              )) 
-          )} 
-        </div> 
-      </section> 
-    </> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* FINANCE */ 
-/* ================================================= */ 
- 
-function FinancePage({ 
-  data, 
-  finance, 
-}: { 
-  data: Dashboard | null; 
-  finance: Dashboard["finance"]; 
-}) { 
-  const quality = finance?.data_quality; 
- 
-  return ( 
-    <div className="finance-page"> 
- 
-      <section className="finance-hero"> 
- 
-        <div> 
-          <p className="eyebrow"> 
-            PHOENIX FINANCE 
-          </p> 
- 
-          <h2> 
-            Financial Intelligence 
-          </h2> 
- 
-          <p> 
-            Phoenix monitors your business 
-            finances and clearly separates 
-            known data from missing data. 
-          </p> 
-        </div> 
- 
-        <div className="finance-mode"> 
-          <Wallet size={22} /> 
-          READ ONLY 
-        </div> 
-      </section> 
- 
-      <section className="finance-cards"> 
- 
-        <FinanceCard 
-          title="Revenue" 
-          value={money( 
-            finance?.revenue?.value 
-          )} 
-          icon={<TrendingUp />} 
-          state={ 
-            finance?.revenue?.state 
-          } 
-        /> 
- 
-        <FinanceCard 
-          title="Product Costs" 
-          value={money( 
-            finance?.product_cost?.value 
-          )} 
-          icon={<Package />} 
-          state={ 
-            finance?.product_cost?.state 
-          } 
-        /> 
- 
-        <FinanceCard 
-          title="Marketing Spend" 
-          value={money( 
-            finance?.marketing_spend?.value 
-          )} 
-          icon={<Activity />} 
-          state={ 
-            finance?.marketing_spend?.state 
-          } 
-        /> 
- 
-        <FinanceCard 
-          title="Other Costs" 
-          value={money( 
-            finance?.other_costs?.value 
-          )} 
-          icon={<Receipt />} 
-          state={ 
-            finance?.other_costs?.state 
-          } 
-        /> 
- 
-        <FinanceCard 
-          title="Total Costs" 
-          value={money( 
-            finance?.total_costs?.value 
-          )} 
-          icon={<CircleDollarSign />} 
-          state={ 
-            finance?.total_costs?.state 
-          } 
-        /> 
- 
-        <FinanceCard 
-          title="Profit" 
-          value={money( 
-            finance?.profit?.value 
-          )} 
-          icon={<TrendingUp />} 
-          state={ 
-            finance?.profit?.state 
-          } 
-        /> 
- 
-        <FinanceCard 
-          title="Profit Margin" 
-          value={ 
-            finance?.profit_margin 
-              ?.value != null 
-              ? `${finance.profit_margin.value.toFixed( 
-                  1 
-                )}%` 
-              : "—" 
-          } 
-          icon={<Activity />} 
-          state={ 
-            finance?.profit_margin?.state 
-          } 
-        /> 
- 
-        <FinanceCard 
-          title="Orders" 
-          value={String( 
-            finance?.orders?.value ?? 
-              "—" 
-          )} 
-          icon={<ShoppingCart />} 
-          state={ 
-            finance?.orders?.state 
-          } 
-        /> 
-      </section> 
- 
-      <section className="lower"> 
- 
-        <div className="panel"> 
- 
-          <div className="panel-head"> 
- 
-            <div> 
-              <p className="eyebrow"> 
-                DATA QUALITY 
-              </p> 
- 
-              <h2> 
-                Finance data status 
-              </h2> 
-            </div> 
- 
-            <span 
-              className={ 
-                quality?.state === 
-                "KNOWN" 
-                  ? "quality good" 
-                  : "quality warning" 
-              } 
-            > 
-              {quality?.state ?? 
-                "UNKNOWN"} 
-            </span> 
-          </div> 
- 
-          {quality?.missing?.length ? ( 
-            <div className="missing-data"> 
- 
-              <strong> 
-                Phoenix needs more data 
-              </strong> 
- 
-              <p> 
-                These values are currently 
-                unavailable: 
-              </p> 
- 
-              <ul> 
-                {quality.missing.map( 
-                  (item) => ( 
-                    <li key={item}> 
-                      {item} 
-                    </li> 
-                  ) 
-                )} 
-              </ul> 
-            </div> 
-          ) : ( 
-            <div className="complete-data"> 
- 
-              <CheckCircle2 size={20} /> 
- 
-              <div> 
-                <strong> 
-                  Finance data complete 
-                </strong> 
- 
-                <p> 
-                  Phoenix has all required 
-                  financial information. 
-                </p> 
-              </div> 
-            </div> 
-          )} 
-        </div> 
- 
-        <div className="panel"> 
- 
-          <div className="panel-head"> 
- 
-            <div> 
-              <p className="eyebrow"> 
-                PHOENIX ANALYSIS 
-              </p> 
- 
-              <h2> 
-                Current financial 
-                situation 
-              </h2> 
-            </div> 
-          </div> 
- 
-          <div className="finance-analysis"> 
- 
-            <div> 
-              <span>Revenue</span> 
- 
-              <strong> 
-                {money( 
-                  finance?.revenue?.value 
-                )} 
-              </strong> 
-            </div> 
- 
-            <div> 
-              <span>Marketing</span> 
- 
-              <strong> 
-                {money( 
-                  finance?.marketing_spend 
-                    ?.value 
-                )} 
-              </strong> 
-            </div> 
- 
-            <div> 
-              <span>Other costs</span> 
- 
-              <strong> 
-                {money( 
-                  finance?.other_costs 
-                    ?.value 
-                )} 
-              </strong> 
-            </div> 
- 
-            <div> 
-              <span>Profit</span> 
- 
-              <strong> 
-                {money( 
-                  finance?.profit?.value 
-                )} 
-              </strong> 
-            </div> 
-          </div> 
- 
-          <div className="finance-notice"> 
- 
-            <ShieldCheck size={18} /> 
- 
-            <span> 
-              Phoenix never invents missing 
-              financial data. Unknown values 
-              stay unknown until real data is 
-              connected. 
-            </span> 
-          </div> 
-        </div> 
-      </section> 
- 
-      <section className="panel"> 
- 
-        <div className="panel-head"> 
- 
-          <div> 
-            <p className="eyebrow"> 
-              REPORTING PERIOD 
-            </p> 
- 
-            <h2> 
-              Current period 
-            </h2> 
-          </div> 
-        </div> 
- 
-        <div className="period"> 
- 
-          <div> 
-            <span>Start</span> 
- 
-            <strong> 
-              {finance?.period?.start ?? 
-                "—"} 
-            </strong> 
-          </div> 
- 
-          <div> 
-            <span>End</span> 
- 
-            <strong> 
-              {finance?.period?.end ?? 
-                "—"} 
-            </strong> 
-          </div> 
- 
-          <div> 
-            <span>System</span> 
- 
-            <strong> 
-              {data?.system?.name ?? 
-                "Phoenix AI"} 
-            </strong> 
-          </div> 
-        </div> 
-      </section> 
-    </div> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* PRODUCTS */ 
-/* ================================================= */ 
- 
-function ProductsPage({ 
-  products, 
-}: { 
-  products: Product[]; 
-}) { 
-  return ( 
-    <section className="panel"> 
- 
-      <div className="panel-head"> 
- 
-        <div> 
-          <p className="eyebrow"> 
-            PRODUCT INTELLIGENCE 
-          </p> 
- 
-          <h2> 
-            All Products 
-          </h2> 
-        </div> 
- 
-        <span className="tag"> 
-          READ ONLY 
-        </span> 
-      </div> 
- 
-      <div className="table"> 
- 
-        <div className="row head"> 
- 
-          <span>Product</span> 
- 
-          <span> 
-            Phoenix Score 
-          </span> 
- 
-          <span> 
-            Investment 
-          </span> 
- 
-          <span>Growth</span> 
- 
-          <span>Margin</span> 
- 
-          <span>Status</span> 
-        </div> 
- 
-        {products.length === 0 ? ( 
-          <div className="empty"> 
-            No product data available. 
-          </div> 
-        ) : ( 
-          products.map((product) => ( 
-            <div 
-              className="row" 
-              key={product.product} 
-            > 
-              <strong> 
-                {product.product} 
-              </strong> 
- 
-              <span> 
-                {score( 
-                  product.phoenix_score 
-                )} 
-              </span> 
- 
-              <span> 
-                {score( 
-                  product.investment_score 
-                )} 
-              </span> 
- 
-              <span> 
-                {percent( 
-                  product.growth_percent 
-                )} 
-              </span> 
- 
-              <span> 
-                {percent( 
-                  product.margin_percent 
-                )} 
-              </span> 
- 
-              <span className="status"> 
-                {product.status ?? 
-                  "WATCH"} 
-              </span> 
-            </div> 
-          )) 
-        )} 
-      </div> 
-    </section> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* FINANCE CARD */ 
-/* ================================================= */ 
- 
-function FinanceCard({ 
-  title, 
-  value, 
-  icon, 
-  state, 
-}: { 
-  title: string; 
-  value: string; 
-  icon: React.ReactNode; 
-  state?: "KNOWN" | "UNKNOWN"; 
-}) { 
-  return ( 
-    <div className="finance-card"> 
- 
-      <div className="finance-card-icon"> 
-        {icon} 
-      </div> 
- 
-      <span>{title}</span> 
- 
-      <h2>{value}</h2> 
- 
-      <small 
-        className={ 
-          state === "KNOWN" 
-            ? "known" 
-            : "unknown" 
-        } 
-      > 
-        {state ?? "UNKNOWN"} 
-      </small> 
-    </div> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* METRIC */ 
-/* ================================================= */ 
- 
-function Metric({ 
-  title, 
-  value, 
-  icon, 
-}: { 
-  title: string; 
-  value: string; 
-  icon: React.ReactNode; 
-}) { 
-  return ( 
-    <div className="metric"> 
- 
-      <div className="metric-icon"> 
-        {icon} 
-      </div> 
- 
-      <p>{title}</p> 
- 
-      <h2>{value}</h2> 
-    </div> 
-  ); 
-} 
- 
-/* ================================================= */ 
-/* COMING SOON */ 
-/* ================================================= */ 
- 
-function ComingSoon({ 
-  page, 
-  icon, 
-}: { 
-  page: Page; 
-  icon: React.ReactNode; 
-}) { 
-  return ( 
-    <section className="coming-soon"> 
- 
-      <div className="coming-icon"> 
-        {icon} 
-      </div> 
- 
-      <p className="eyebrow"> 
-        PHOENIX MODULE 
-      </p> 
- 
-      <h2>{page}</h2> 
- 
-      <p> 
-        This Phoenix intelligence module 
-        is prepared for the next development 
-        phase. 
-      </p> 
- 
-      <span> 
-        Coming in the next version. 
-      </span> 
-    </section> 
-  ); 
-}   und :root {
+:root {
   font-family:
     Inter,
     ui-sans-serif,
@@ -1719,14 +33,18 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* ========================================================= */
 /* APP */
+/* ========================================================= */
 
 .app {
   display: flex;
   min-height: 100vh;
 }
 
+/* ========================================================= */
 /* SIDEBAR */
+/* ========================================================= */
 
 .sidebar {
   width: 250px;
@@ -1781,34 +99,53 @@ button:disabled {
   margin-top: 2px;
 }
 
+/* ========================================================= */
 /* NAVIGATION */
+/* ========================================================= */
 
 nav {
   display: grid;
   gap: 6px;
 }
 
-nav a {
+.nav-item {
+  width: 100%;
+
   padding: 12px 13px;
 
+  border: 1px solid transparent;
+  border-radius: 10px;
+
+  background: transparent;
   color: #8995a8;
 
-  border-radius: 10px;
+  text-align: left;
+
+  font-size: 13px;
+  font-weight: 500;
 
   cursor: pointer;
 
   transition:
     background 0.15s,
-    color 0.15s;
+    color 0.15s,
+    border-color 0.15s;
 }
 
-nav a:hover,
-nav a.active {
-  background: #151c27;
+.nav-item:hover {
+  background: #121720;
   color: #ffffff;
 }
 
+.nav-item.active {
+  background: #151c27;
+  color: #ffffff;
+  border-color: #222d3d;
+}
+
+/* ========================================================= */
 /* SIDEBAR NOTE */
+/* ========================================================= */
 
 .side-note {
   position: absolute;
@@ -1842,7 +179,9 @@ nav a.active {
   color: #687587;
 }
 
+/* ========================================================= */
 /* MAIN */
+/* ========================================================= */
 
 main {
   margin-left: 250px;
@@ -1854,7 +193,9 @@ main {
   max-width: 1600px;
 }
 
+/* ========================================================= */
 /* HEADER */
+/* ========================================================= */
 
 .topbar {
   display: flex;
@@ -1896,7 +237,9 @@ h2 {
   margin: 0 0 6px;
 }
 
+/* ========================================================= */
 /* BUTTONS */
+/* ========================================================= */
 
 .actions {
   display: flex;
@@ -1934,7 +277,9 @@ button:hover:not(:disabled) {
   padding: 10px;
 }
 
+/* ========================================================= */
 /* HERO */
+/* ========================================================= */
 
 .hero-grid {
   display: grid;
@@ -1992,7 +337,9 @@ button:hover:not(:disabled) {
   max-width: 800px;
 }
 
+/* ========================================================= */
 /* SYSTEM STATUS */
+/* ========================================================= */
 
 .status-card {
   display: flex;
@@ -2032,7 +379,9 @@ button:hover:not(:disabled) {
     0 0 15px #8ce56d;
 }
 
+/* ========================================================= */
 /* METRICS */
+/* ========================================================= */
 
 .cards {
   display: grid;
@@ -2084,7 +433,9 @@ button:hover:not(:disabled) {
   margin-top: 5px;
 }
 
+/* ========================================================= */
 /* PANELS */
+/* ========================================================= */
 
 .panel {
   padding: 20px;
@@ -2114,7 +465,9 @@ button:hover:not(:disabled) {
   border-radius: 999px;
 }
 
-/* TABLE */
+/* ========================================================= */
+/* GENERAL TABLE */
+/* ========================================================= */
 
 .table {
   border: 1px solid #1b2533;
@@ -2129,6 +482,7 @@ button:hover:not(:disabled) {
 
   grid-template-columns:
     2fr
+    1fr
     1fr
     1fr
     1fr
@@ -2189,20 +543,25 @@ button:hover:not(:disabled) {
   border-radius: 999px;
 }
 
+/* ========================================================= */
 /* LOWER GRID */
+/* ========================================================= */
 
 .lower {
   display: grid;
 
   grid-template-columns:
-    1fr 1fr;
+    1fr
+    1fr;
 
   gap: 14px;
 
   margin-top: 14px;
 }
 
-/* MARKET */
+/* ========================================================= */
+/* OLD MARKET SUPPORT */
+/* ========================================================= */
 
 .map-placeholder {
   min-height: 250px;
@@ -2256,7 +615,9 @@ button:hover:not(:disabled) {
   font-size: 11px;
 }
 
+/* ========================================================= */
 /* RECOMMENDATIONS */
+/* ========================================================= */
 
 .recommendations {
   display: flex;
@@ -2316,7 +677,9 @@ button:hover:not(:disabled) {
   background: #ff8b8b;
 }
 
+/* ========================================================= */
 /* EMPTY */
+/* ========================================================= */
 
 .empty {
   padding: 35px;
@@ -2334,7 +697,9 @@ button:hover:not(:disabled) {
   gap: 12px;
 }
 
+/* ========================================================= */
 /* ERROR */
+/* ========================================================= */
 
 .error {
   margin-bottom: 15px;
@@ -2354,7 +719,9 @@ button:hover:not(:disabled) {
   margin: 6px 0;
 }
 
+/* ========================================================= */
 /* FOOTER */
+/* ========================================================= */
 
 footer {
   display: flex;
@@ -2372,10 +739,1086 @@ footer {
   font-size: 11px;
 }
 
+/* ========================================================= */
+/* PHOENIX MARKET INTELLIGENCE */
+/* Altes Design – nur sauberer angeordnet */
+/* ========================================================= */
+
+.market-page {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 14px;
+}
+
+/* --------------------------------------------------------- */
+/* MARKET HERO */
+/* --------------------------------------------------------- */
+
+.market-intelligence-hero {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 24px;
+
+  padding: 24px;
+
+  border: 1px solid #1b2634;
+
+  background: #0d121b;
+
+  border-radius: 15px;
+}
+
+.market-hero-content {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 18px;
+
+  min-width: 0;
+}
+
+.market-hero-content h2 {
+  margin: 4px 0 8px;
+
+  font-size: 27px;
+
+  line-height: 1.2;
+}
+
+.market-hero-content p:not(.eyebrow) {
+  color: #8e9aaa;
+
+  line-height: 1.55;
+
+  max-width: 720px;
+
+  margin: 0;
+}
+
+.market-live-status {
+  min-width: 190px;
+
+  flex-shrink: 0;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 14px 16px;
+
+  border: 1px solid #202a38;
+
+  border-radius: 12px;
+
+  background: #0b1018;
+}
+
+.market-live-status .online-dot {
+  margin: 0;
+
+  flex-shrink: 0;
+}
+
+.market-live-status strong {
+  display: block;
+
+  color: #dce5ee;
+
+  font-size: 10px;
+
+  letter-spacing: 0.08em;
+}
+
+.market-live-status small {
+  display: block;
+
+  color: #718096;
+
+  font-size: 11px;
+
+  margin-top: 4px;
+}
+
+/* --------------------------------------------------------- */
+/* MARKET KPI */
+/* --------------------------------------------------------- */
+
+.market-kpis {
+  display: grid;
+
+  grid-template-columns:
+    repeat(4, 1fr);
+
+  gap: 14px;
+}
+
+.market-kpi {
+  display: flex;
+
+  align-items: center;
+
+  gap: 13px;
+
+  min-height: 88px;
+
+  padding: 17px;
+
+  border: 1px solid #1b2634;
+
+  background: #0d121b;
+
+  border-radius: 15px;
+}
+
+.market-kpi-icon {
+  width: 38px;
+  height: 38px;
+
+  display: grid;
+
+  place-items: center;
+
+  flex-shrink: 0;
+
+  border-radius: 10px;
+
+  background: #141c28;
+
+  color: #baf66f;
+}
+
+.market-kpi-icon svg {
+  width: 18px;
+
+  height: 18px;
+}
+
+.market-kpi span {
+  display: block;
+
+  color: #7e8b9e;
+
+  font-size: 11px;
+
+  margin-bottom: 4px;
+}
+
+.market-kpi strong {
+  display: block;
+
+  color: #edf2f7;
+
+  font-size: 22px;
+}
+
+/* --------------------------------------------------------- */
+/* MAP + RANKING */
+/* --------------------------------------------------------- */
+
+.market-grid {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1.55fr)
+    minmax(330px, 0.9fr);
+
+  gap: 14px;
+
+  align-items: stretch;
+}
+
+.map-panel,
+.opportunity-panel {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------- */
+/* MAP */
+/* --------------------------------------------------------- */
+
+.real-world-map {
+  position: relative;
+
+  width: 100%;
+
+  height: 410px;
+
+  overflow: hidden;
+
+  border: 1px solid #1b2533;
+
+  border-radius: 12px;
+
+  background: #0a0f16;
+}
+
+.real-world-map > svg {
+  display: block;
+
+  width: 100%;
+
+  height: 100%;
+}
+
+.map-overlay {
+  position: absolute;
+
+  left: 14px;
+
+  bottom: 14px;
+
+  padding: 9px 11px;
+
+  border: 1px solid #222d3d;
+
+  border-radius: 9px;
+
+  background: rgba(10, 15, 22, 0.94);
+}
+
+.map-overlay > div {
+  display: flex;
+
+  gap: 14px;
+}
+
+.map-overlay span {
+  display: flex;
+
+  align-items: center;
+
+  gap: 6px;
+
+  color: #8995a8;
+
+  font-size: 10px;
+}
+
+.legend-dot {
+  width: 7px;
+
+  height: 7px;
+
+  border-radius: 50%;
+
+  background: #baf66f;
+
+  box-shadow:
+    0 0 9px #baf66f;
+}
+
+.legend-dot.weak {
+  background: #687587;
+
+  box-shadow: none;
+}
+
+.map-pulse {
+  fill: rgba(186, 246, 111, 0.16);
+
+  stroke: rgba(186, 246, 111, 0.2);
+}
+
+.map-core {
+  fill: #baf66f;
+
+  stroke: #07100d;
+
+  stroke-width: 1;
+}
+
+.map-label {
+  fill: #cbd5e1;
+
+  font-size: 7px;
+
+  font-weight: 800;
+
+  letter-spacing: 0.04em;
+}
+
+.map-footer {
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  margin-top: 10px;
+
+  color: #718096;
+
+  font-size: 11px;
+}
+
+.map-footer svg {
+  flex-shrink: 0;
+}
+
+.map-disclaimer {
+  margin: 8px 0 0;
+
+  padding-top: 9px;
+
+  border-top: 1px solid #18212e;
+
+  color: #596678;
+
+  font-size: 10px;
+
+  line-height: 1.5;
+}
+
+/* --------------------------------------------------------- */
+/* PHOENIX RANKING */
+/* --------------------------------------------------------- */
+
+.strongest-list {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 9px;
+}
+
+.opportunity-card {
+  display: grid;
+
+  grid-template-columns:
+    28px
+    38px
+    minmax(0, 1fr)
+    60px
+    18px;
+
+  align-items: center;
+
+  gap: 10px;
+
+  min-width: 0;
+
+  padding: 11px 12px;
+
+  border: 1px solid #1b2634;
+
+  border-radius: 11px;
+
+  background: #0a0f16;
+
+  transition:
+    background 0.15s,
+    border 0.15s;
+}
+
+.opportunity-card:hover {
+  background: #111824;
+
+  border-color: #273446;
+}
+
+.rank {
+  color: #687587;
+
+  font-size: 11px;
+
+  font-weight: 800;
+}
+
+.opportunity-icon {
+  width: 38px;
+
+  height: 38px;
+
+  display: grid;
+
+  place-items: center;
+
+  border-radius: 10px;
+
+  background: #141c28;
+
+  color: #baf66f;
+}
+
+.opportunity-info {
+  min-width: 0;
+}
+
+.opportunity-info > span {
+  display: block;
+
+  color: #7f8b9c;
+
+  font-size: 10px;
+
+  margin-bottom: 2px;
+}
+
+.opportunity-info strong {
+  display: block;
+
+  color: #e8edf5;
+
+  font-size: 12px;
+
+  white-space: nowrap;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+}
+
+.opportunity-info small {
+  display: block;
+
+  color: #687587;
+
+  font-size: 10px;
+
+  margin-top: 4px;
+
+  white-space: nowrap;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+}
+
+.opportunity-score-box {
+  text-align: right;
+}
+
+.opportunity-score-box strong {
+  display: block;
+
+  color: #caff76;
+
+  font-size: 17px;
+}
+
+.opportunity-score-box span {
+  display: block;
+
+  color: #596678;
+
+  font-size: 8px;
+
+  font-weight: 800;
+
+  letter-spacing: 0.08em;
+}
+
+.opportunity-card .arrow {
+  color: #596678;
+}
+
+/* --------------------------------------------------------- */
+/* LIVE MARKET INTELLIGENCE */
+/* --------------------------------------------------------- */
+
+.live-intelligence {
+  margin-top: 0;
+}
+
+.panel-description {
+  margin: 6px 0 0;
+
+  color: #7f8b9c;
+
+  font-size: 12px;
+
+  line-height: 1.5;
+}
+
+.live-badge {
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  padding: 6px 9px;
+
+  border: 1px solid #222d3d;
+
+  border-radius: 999px;
+
+  color: #8794a7;
+
+  background: #141b26;
+
+  font-size: 9px;
+
+  font-weight: 800;
+
+  letter-spacing: 0.08em;
+}
+
+.live-badge .online-dot {
+  width: 6px;
+
+  height: 6px;
+
+  margin: 0;
+}
+
+.intelligence-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, 1fr);
+
+  gap: 10px;
+}
+
+.intelligence-item {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 11px;
+
+  min-width: 0;
+
+  padding: 14px;
+
+  border: 1px solid #1b2634;
+
+  border-radius: 11px;
+
+  background: #0a0f16;
+}
+
+.intelligence-icon {
+  width: 34px;
+
+  height: 34px;
+
+  display: grid;
+
+  place-items: center;
+
+  flex-shrink: 0;
+
+  border-radius: 9px;
+
+  background: #141c28;
+
+  color: #aab5c5;
+}
+
+.intelligence-icon svg {
+  width: 16px;
+
+  height: 16px;
+}
+
+.intelligence-item strong {
+  display: block;
+
+  color: #e1e7ef;
+
+  font-size: 12px;
+
+  margin-bottom: 4px;
+}
+
+.intelligence-item p {
+  margin: 0;
+
+  color: #758294;
+
+  font-size: 11px;
+
+  line-height: 1.45;
+}
+
+/* --------------------------------------------------------- */
+/* MARKET DATABASE TABLE */
+/* --------------------------------------------------------- */
+
+.market-table {
+  width: 100%;
+
+  overflow-x: auto;
+
+  border: 1px solid #1b2533;
+
+  border-radius: 11px;
+}
+
+.market-row {
+  min-width: 850px;
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(170px, 1.5fr)
+    minmax(160px, 1.3fr)
+    100px
+    100px
+    100px
+    110px;
+
+  gap: 12px;
+
+  align-items: center;
+
+  padding: 13px 14px;
+
+  border-top: 1px solid #1a2431;
+
+  color: #9ca8b8;
+
+  font-size: 12px;
+}
+
+.market-row:first-child {
+  border-top: 0;
+}
+
+.market-row.market-head {
+  background: #0a0f16;
+
+  color: #647184;
+
+  font-size: 10px;
+
+  text-transform: uppercase;
+
+  letter-spacing: 0.08em;
+}
+
+.country-name {
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  min-width: 0;
+}
+
+.country-name strong {
+  color: #e8edf5;
+
+  white-space: nowrap;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+}
+
+.country-name small {
+  flex-shrink: 0;
+
+  padding: 4px 6px;
+
+  border: 1px solid #222d3d;
+
+  border-radius: 5px;
+
+  background: #141b26;
+
+  color: #718096;
+
+  font-size: 8px;
+
+  font-weight: 800;
+}
+
+.market-row > span {
+  white-space: nowrap;
+}
+
+.market-row .score {
+  color: #caff76;
+
+  font-weight: 800;
+}
+
+.market-row .opportunity-score {
+  font-size: 13px;
+}
+
+.market-row > span:last-child {
+  width: fit-content;
+
+  padding: 4px 7px;
+
+  border: 1px solid #222d3d;
+
+  border-radius: 999px;
+
+  background: #141b26;
+
+  color: #8794a7;
+
+  font-size: 9px;
+}
+
+/* ========================================================= */
+/* FINANCE */
+/* ========================================================= */
+
+.finance-page {
+  margin-top: 28px;
+}
+
+.finance-hero {
+  padding: 28px;
+
+  border: 1px solid #1d232d;
+
+  border-radius: 15px;
+
+  background: #0d1118;
+
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  gap: 20px;
+}
+
+.finance-hero h2 {
+  font-size: 30px;
+
+  margin: 0 0 8px;
+}
+
+.finance-hero p:not(.eyebrow) {
+  color: #8d97a5;
+
+  max-width: 650px;
+
+  line-height: 1.6;
+
+  margin: 0;
+}
+
+.finance-mode {
+  display: flex;
+
+  align-items: center;
+
+  gap: 9px;
+
+  padding: 12px 15px;
+
+  border: 1px solid #29303b;
+
+  border-radius: 10px;
+
+  color: #aeb8c5;
+
+  font-size: 11px;
+
+  font-weight: 800;
+}
+
+.finance-cards {
+  display: grid;
+
+  grid-template-columns:
+    repeat(4, 1fr);
+
+  gap: 14px;
+
+  margin-top: 14px;
+}
+
+.finance-card {
+  min-height: 165px;
+
+  padding: 20px;
+
+  background: #0d1118;
+
+  border: 1px solid #1d232d;
+
+  border-radius: 15px;
+}
+
+.finance-card-icon {
+  width: 40px;
+
+  height: 40px;
+
+  border-radius: 10px;
+
+  display: grid;
+
+  place-items: center;
+
+  background: #171d26;
+
+  color: #dfe6ef;
+
+  margin-bottom: 20px;
+}
+
+.finance-card > span {
+  display: block;
+
+  color: #7f8997;
+
+  font-size: 12px;
+}
+
+.finance-card h2 {
+  margin: 5px 0 9px;
+
+  font-size: 24px;
+}
+
+.finance-card small {
+  font-size: 10px;
+
+  font-weight: 800;
+
+  letter-spacing: 0.08em;
+}
+
+.finance-card small.known {
+  color: #82d69c;
+}
+
+.finance-card small.unknown {
+  color: #d2a85b;
+}
+
+.quality {
+  padding: 6px 10px;
+
+  border-radius: 99px;
+
+  font-size: 10px;
+
+  font-weight: 800;
+}
+
+.quality.good {
+  background: #16251b;
+
+  color: #88dca0;
+}
+
+.quality.warning {
+  background: #282016;
+
+  color: #d7ae61;
+}
+
+.missing-data {
+  padding: 20px;
+
+  border: 1px solid #392d1f;
+
+  border-radius: 12px;
+
+  background: #17130e;
+}
+
+.missing-data strong {
+  color: #dcb56d;
+}
+
+.missing-data p {
+  color: #8e897e;
+}
+
+.missing-data ul {
+  color: #b6afa1;
+
+  line-height: 1.8;
+}
+
+.complete-data {
+  padding: 20px;
+
+  border: 1px solid #203528;
+
+  border-radius: 12px;
+
+  background: #101a14;
+}
+
+.complete-data strong {
+  color: #8edba3;
+}
+
+.complete-data p {
+  color: #89958d;
+}
+
+.finance-analysis {
+  display: grid;
+}
+
+.finance-analysis > div {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  padding: 14px 4px;
+
+  border-bottom: 1px solid #1b222b;
+}
+
+.finance-analysis span {
+  color: #7f8997;
+
+  font-size: 13px;
+}
+
+.finance-analysis strong {
+  font-size: 15px;
+}
+
+.finance-notice {
+  margin-top: 18px;
+
+  padding: 13px;
+
+  display: flex;
+
+  gap: 10px;
+
+  align-items: flex-start;
+
+  border: 1px solid #242c36;
+
+  border-radius: 10px;
+
+  color: #8994a2;
+
+  font-size: 12px;
+
+  line-height: 1.5;
+}
+
+.period {
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, 1fr);
+
+  gap: 14px;
+}
+
+.period > div {
+  padding: 17px;
+
+  border: 1px solid #202731;
+
+  border-radius: 11px;
+
+  background: #0a0d12;
+}
+
+.period span {
+  display: block;
+
+  color: #737e8d;
+
+  font-size: 11px;
+
+  margin-bottom: 7px;
+}
+
+.period strong {
+  font-size: 14px;
+}
+
+/* ========================================================= */
+/* COMING SOON */
+/* ========================================================= */
+
+.coming-soon {
+  margin-top: 28px;
+
+  min-height: 450px;
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  justify-content: center;
+
+  text-align: center;
+
+  border: 1px solid #1d232d;
+
+  border-radius: 15px;
+
+  background: #0d1118;
+}
+
+.coming-icon {
+  width: 76px;
+
+  height: 76px;
+
+  display: grid;
+
+  place-items: center;
+
+  border-radius: 20px;
+
+  background: #171d26;
+
+  margin-bottom: 22px;
+}
+
+.coming-soon h2 {
+  font-size: 30px;
+
+  margin: 0 0 10px;
+}
+
+.coming-soon > p:not(.eyebrow) {
+  color: #858f9d;
+
+  max-width: 500px;
+
+  line-height: 1.6;
+}
+
+.coming-soon > span {
+  margin-top: 10px;
+
+  color: #606b79;
+
+  font-size: 12px;
+}
+
+/* ========================================================= */
 /* RESPONSIVE */
+/* ========================================================= */
+
+@media (max-width: 1250px) {
+  .market-grid {
+    grid-template-columns: 1fr;
+  }
+}
 
 @media (max-width: 1200px) {
-
   .cards {
     grid-template-columns:
       repeat(2, 1fr);
@@ -2384,11 +1827,28 @@ footer {
   .lower {
     grid-template-columns: 1fr;
   }
+}
 
+@media (max-width: 1100px) {
+  .finance-cards {
+    grid-template-columns:
+      repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 1000px) {
+  .market-kpis {
+    grid-template-columns:
+      repeat(2, 1fr);
+  }
+
+  .intelligence-grid {
+    grid-template-columns:
+      repeat(2, 1fr);
+  }
 }
 
 @media (max-width: 900px) {
-
   .sidebar {
     width: 210px;
   }
@@ -2405,584 +1865,31 @@ footer {
   .hero-grid {
     grid-template-columns: 1fr;
   }
-
-}
-/* ========================================================= */
-/* NAVIGATION */
-/* ========================================================= */
-
-nav a {
-  cursor: pointer;
-  display: block;
-  text-decoration: none;
-  user-select: none;
-}
-
-nav a:hover {
-  color: #fff;
-  background: #121720;
-}
-
-
-/* ========================================================= */
-/* FINANCE */
-/* ========================================================= */
-
-.finance-page {
-  margin-top: 28px;
-}
-
-.finance-hero {
-  padding: 28px;
-  border: 1px solid #1d232d;
-  border-radius: 15px;
-  background: #0d1118;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-}
-
-.finance-hero h2 {
-  font-size: 30px;
-  margin: 0 0 8px;
-}
-
-.finance-hero p:not(.eyebrow) {
-  color: #8d97a5;
-  max-width: 650px;
-  line-height: 1.6;
-  margin: 0;
-}
-
-.finance-mode {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 12px 15px;
-  border: 1px solid #29303b;
-  border-radius: 10px;
-  color: #aeb8c5;
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.finance-cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-top: 14px;
-}
-
-.finance-card {
-  min-height: 165px;
-  padding: 20px;
-  background: #0d1118;
-  border: 1px solid #1d232d;
-  border-radius: 15px;
-}
-
-.finance-card-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: #171d26;
-  color: #dfe6ef;
-  margin-bottom: 20px;
-}
-
-.finance-card > span {
-  display: block;
-  color: #7f8997;
-  font-size: 12px;
-}
-
-.finance-card h2 {
-  margin: 5px 0 9px;
-  font-size: 24px;
-}
-
-.finance-card small {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .08em;
-}
-
-.finance-card small.known {
-  color: #82d69c;
-}
-
-.finance-card small.unknown {
-  color: #d2a85b;
-}
-
-.quality {
-  padding: 6px 10px;
-  border-radius: 99px;
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.quality.good {
-  background: #16251b;
-  color: #88dca0;
-}
-
-.quality.warning {
-  background: #282016;
-  color: #d7ae61;
-}
-
-.missing-data {
-  padding: 20px;
-  border: 1px solid #392d1f;
-  border-radius: 12px;
-  background: #17130e;
-}
-
-.missing-data strong {
-  color: #dcb56d;
-}
-
-.missing-data p {
-  color: #8e897e;
-}
-
-.missing-data ul {
-  color: #b6afa1;
-  line-height: 1.8;
-}
-
-.complete-data {
-  padding: 20px;
-  border: 1px solid #203528;
-  border-radius: 12px;
-  background: #101a14;
-}
-
-.complete-data strong {
-  color: #8edba3;
-}
-
-.complete-data p {
-  color: #89958d;
-}
-
-.finance-analysis {
-  display: grid;
-  gap: 0;
-}
-
-.finance-analysis > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 4px;
-  border-bottom: 1px solid #1b222b;
-}
-
-.finance-analysis span {
-  color: #7f8997;
-  font-size: 13px;
-}
-
-.finance-analysis strong {
-  font-size: 15px;
-}
-
-.finance-notice {
-  margin-top: 18px;
-  padding: 13px;
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  border: 1px solid #242c36;
-  border-radius: 10px;
-  color: #8994a2;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.period {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-
-.period > div {
-  padding: 17px;
-  border: 1px solid #202731;
-  border-radius: 11px;
-  background: #0a0d12;
-}
-
-.period span {
-  display: block;
-  color: #737e8d;
-  font-size: 11px;
-  margin-bottom: 7px;
-}
-
-.period strong {
-  font-size: 14px;
-}
-
-
-/* ========================================================= */
-/* COMING SOON */
-/* ========================================================= */
-
-.coming-soon {
-  margin-top: 28px;
-  min-height: 450px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  border: 1px solid #1d232d;
-  border-radius: 15px;
-  background: #0d1118;
-}
-
-.coming-icon {
-  width: 76px;
-  height: 76px;
-  display: grid;
-  place-items: center;
-  border-radius: 20px;
-  background: #171d26;
-  margin-bottom: 22px;
-}
-
-.coming-soon h2 {
-  font-size: 30px;
-  margin: 0 0 10px;
-}
-
-.coming-soon > p:not(.eyebrow) {
-  color: #858f9d;
-  max-width: 500px;
-  line-height: 1.6;
-}
-
-.coming-soon > span {
-  margin-top: 10px;
-  color: #606b79;
-  font-size: 12px;
-}
-
-
-/* ========================================================= */
-/* RESPONSIVE FINANCE */
-/* ========================================================= */
-
-@media (max-width: 1100px) {
-  .finance-cards {
-    grid-template-columns: repeat(2, 1fr);
-  }
 }
 
 @media (max-width: 700px) {
-  .finance-cards {
-    grid-template-columns: 1fr;
-  }
-
-  .finance-hero {
+  .market-intelligence-hero {
     flex-direction: column;
+
     align-items: flex-start;
   }
 
-  .period {
+  .market-live-status {
+    width: 100%;
+  }
+
+  .market-kpis,
+  .intelligence-grid {
     grid-template-columns: 1fr;
   }
-}
-/* ========================================================= */
-/* PHOENIX NAVIGATION */
-/* ========================================================= */
 
-nav a {
-  cursor: pointer;
-  display: block;
-  text-decoration: none;
-  user-select: none;
-}
-
-nav a:hover {
-  color: #ffffff;
-  background: #121720;
-}
-
-
-/* ========================================================= */
-/* FINANCE */
-/* ========================================================= */
-
-.finance-page {
-  margin-top: 28px;
-}
-
-.finance-hero {
-  padding: 28px;
-  border: 1px solid #1d232d;
-  border-radius: 15px;
-  background: #0d1118;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-}
-
-.finance-hero h2 {
-  font-size: 30px;
-  margin: 0 0 8px;
-}
-
-.finance-hero p:not(.eyebrow) {
-  color: #8d97a5;
-  max-width: 650px;
-  line-height: 1.6;
-  margin: 0;
-}
-
-.finance-mode {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 12px 15px;
-  border: 1px solid #29303b;
-  border-radius: 10px;
-  color: #aeb8c5;
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.finance-cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-top: 14px;
-}
-
-.finance-card {
-  min-height: 165px;
-  padding: 20px;
-  background: #0d1118;
-  border: 1px solid #1d232d;
-  border-radius: 15px;
-}
-
-.finance-card-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: #171d26;
-  color: #dfe6ef;
-  margin-bottom: 20px;
-}
-
-.finance-card > span {
-  display: block;
-  color: #7f8997;
-  font-size: 12px;
-}
-
-.finance-card h2 {
-  margin: 5px 0 9px;
-  font-size: 24px;
-}
-
-.finance-card small {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .08em;
-}
-
-.finance-card small.known {
-  color: #82d69c;
-}
-
-.finance-card small.unknown {
-  color: #d2a85b;
-}
-
-.quality {
-  padding: 6px 10px;
-  border-radius: 99px;
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.quality.good {
-  background: #16251b;
-  color: #88dca0;
-}
-
-.quality.warning {
-  background: #282016;
-  color: #d7ae61;
-}
-
-.missing-data {
-  padding: 20px;
-  border: 1px solid #392d1f;
-  border-radius: 12px;
-  background: #17130e;
-}
-
-.missing-data strong {
-  color: #dcb56d;
-}
-
-.missing-data p {
-  color: #8e897e;
-}
-
-.missing-data ul {
-  color: #b6afa1;
-  line-height: 1.8;
-}
-
-.complete-data {
-  padding: 20px;
-  border: 1px solid #203528;
-  border-radius: 12px;
-  background: #101a14;
-}
-
-.complete-data strong {
-  color: #8edba3;
-}
-
-.complete-data p {
-  color: #89958d;
-}
-
-.finance-analysis {
-  display: grid;
-}
-
-.finance-analysis > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 4px;
-  border-bottom: 1px solid #1b222b;
-}
-
-.finance-analysis span {
-  color: #7f8997;
-  font-size: 13px;
-}
-
-.finance-analysis strong {
-  font-size: 15px;
-}
-
-.finance-notice {
-  margin-top: 18px;
-  padding: 13px;
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  border: 1px solid #242c36;
-  border-radius: 10px;
-  color: #8994a2;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.period {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-
-.period > div {
-  padding: 17px;
-  border: 1px solid #202731;
-  border-radius: 11px;
-  background: #0a0d12;
-}
-
-.period span {
-  display: block;
-  color: #737e8d;
-  font-size: 11px;
-  margin-bottom: 7px;
-}
-
-.period strong {
-  font-size: 14px;
-}
-
-
-/* ========================================================= */
-/* COMING SOON */
-/* ========================================================= */
-
-.coming-soon {
-  margin-top: 28px;
-  min-height: 450px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  border: 1px solid #1d232d;
-  border-radius: 15px;
-  background: #0d1118;
-}
-
-.coming-icon {
-  width: 76px;
-  height: 76px;
-  display: grid;
-  place-items: center;
-  border-radius: 20px;
-  background: #171d26;
-  margin-bottom: 22px;
-}
-
-.coming-soon h2 {
-  font-size: 30px;
-  margin: 0 0 10px;
-}
-
-.coming-soon > p:not(.eyebrow) {
-  color: #858f9d;
-  max-width: 500px;
-  line-height: 1.6;
-}
-
-.coming-soon > span {
-  margin-top: 10px;
-  color: #606b79;
-  font-size: 12px;
-}
-
-
-/* ========================================================= */
-/* RESPONSIVE */
-/* ========================================================= */
-
-@media (max-width: 1100px) {
-  .finance-cards {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 700px) {
   .finance-cards {
     grid-template-columns: 1fr;
   }
 
   .finance-hero {
     flex-direction: column;
+
     align-items: flex-start;
   }
 
