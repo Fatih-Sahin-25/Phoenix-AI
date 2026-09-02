@@ -75,9 +75,7 @@ def seed_demo_data(db: Session) -> None:
         .first()
     )
 
-    # If demo data already exists, repair/update the
-    # current demo configuration instead of creating
-    # duplicate products and orders.
+    # Repair existing demo data instead of creating duplicates.
     if existing:
 
         for product_data in demo_products:
@@ -98,7 +96,6 @@ def seed_demo_data(db: Session) -> None:
             product.price = product_data["price"]
             product.inventory = product_data["inventory"]
 
-            # Repair historical product snapshot costs.
             snapshots = (
                 db.query(ProductSnapshot)
                 .filter(
@@ -109,12 +106,78 @@ def seed_demo_data(db: Session) -> None:
             )
 
             for snapshot in snapshots:
-
                 if product.unit_cost is not None:
                     snapshot.cost = (
                         snapshot.units_sold
                         * product.unit_cost
                     )
+
+        # --------------------------------------------------
+        # REPAIR DEMO ORDERS
+        #
+        # Today we want the order revenue to match the
+        # product sales used by the finance calculation.
+        # --------------------------------------------------
+
+        today = date.today()
+
+        today_orders = (
+            db.query(Order)
+            .filter(
+                Order.external_id.like("DEMO-ORDER-%"),
+                Order.created_at >= datetime.combine(
+                    today,
+                    datetime.min.time(),
+                ),
+                Order.created_at < datetime.combine(
+                    today + timedelta(days=1),
+                    datetime.min.time(),
+                ),
+            )
+            .all()
+        )
+
+        # Three realistic demo orders for today.
+        today_totals = [89.80, 99.70, 80.50]
+
+        for index, order in enumerate(today_orders[:3]):
+            order.total = today_totals[index]
+            order.currency = "EUR"
+
+        # --------------------------------------------------
+        # REPAIR DEMO OPERATING COSTS
+        # --------------------------------------------------
+
+        today_cost = (
+            db.query(Cost)
+            .filter(
+                Cost.day == today,
+                Cost.category == "shipping",
+            )
+            .first()
+        )
+
+        if today_cost:
+            today_cost.amount = 27.00
+            today_cost.known = True
+
+        # --------------------------------------------------
+        # REPAIR DEMO ADVERTISING COSTS
+        # --------------------------------------------------
+
+        today_marketing = (
+            db.query(MarketingMetric)
+            .filter(
+                MarketingMetric.day == today,
+                MarketingMetric.source == "DEMO ADS",
+            )
+            .first()
+        )
+
+        if today_marketing:
+            today_marketing.spend = 37.00
+            today_marketing.revenue = 90.00
+            today_marketing.known = True
 
         db.commit()
         return
@@ -151,7 +214,6 @@ def seed_demo_data(db: Session) -> None:
                 - timedelta(days=days_ago)
             )
 
-            # Synthetic sales trend.
             base_sales = (
                 demo_products.index(product_data) + 2
             )
@@ -166,16 +228,13 @@ def seed_demo_data(db: Session) -> None:
                 int(base_sales * daily_growth),
             )
 
-            revenue = (
-                units * product.price
+            revenue = units * product.price
+
+            product_cost = (
+                units * product.unit_cost
+                if product.unit_cost is not None
+                else None
             )
-
-            product_cost = None
-
-            if product.unit_cost is not None:
-                product_cost = (
-                    units * product.unit_cost
-                )
 
             snapshot = ProductSnapshot(
                 product_id=product.id,
