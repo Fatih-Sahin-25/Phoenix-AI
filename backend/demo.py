@@ -18,15 +18,9 @@ def seed_demo_data(db: Session) -> None:
     Phoenix must never present this data as real business data.
     """
 
-    # Prevent duplicate demo data
-    existing = (
-        db.query(Product)
-        .filter(Product.external_id.like("DEMO-%"))
-        .first()
-    )
-
-    if existing:
-        return
+    # --------------------------------------------------
+    # DEMO PRODUCT CONFIGURATION
+    # --------------------------------------------------
 
     demo_products = [
         {
@@ -58,7 +52,7 @@ def seed_demo_data(db: Session) -> None:
             "title": "Fitness LED Band",
             "country": "United Kingdom",
             "price": 39.90,
-            "unit_cost": None,
+            "unit_cost": 15.00,
             "inventory": 27,
         },
         {
@@ -70,6 +64,64 @@ def seed_demo_data(db: Session) -> None:
             "inventory": 210,
         },
     ]
+
+    # --------------------------------------------------
+    # EXISTING DEMO DATA
+    # --------------------------------------------------
+
+    existing = (
+        db.query(Product)
+        .filter(Product.external_id.like("DEMO-%"))
+        .first()
+    )
+
+    # If demo data already exists, repair/update the
+    # current demo configuration instead of creating
+    # duplicate products and orders.
+    if existing:
+
+        for product_data in demo_products:
+
+            product = (
+                db.query(Product)
+                .filter(
+                    Product.external_id
+                    == product_data["external_id"]
+                )
+                .first()
+            )
+
+            if product is None:
+                continue
+
+            product.unit_cost = product_data["unit_cost"]
+            product.price = product_data["price"]
+            product.inventory = product_data["inventory"]
+
+            # Repair historical product snapshot costs.
+            snapshots = (
+                db.query(ProductSnapshot)
+                .filter(
+                    ProductSnapshot.product_id
+                    == product.id
+                )
+                .all()
+            )
+
+            for snapshot in snapshots:
+
+                if product.unit_cost is not None:
+                    snapshot.cost = (
+                        snapshot.units_sold
+                        * product.unit_cost
+                    )
+
+        db.commit()
+        return
+
+    # --------------------------------------------------
+    # CREATE DEMO PRODUCTS
+    # --------------------------------------------------
 
     for product_data in demo_products:
 
@@ -88,9 +140,10 @@ def seed_demo_data(db: Session) -> None:
         db.add(product)
         db.flush()
 
-        # Seven historical data points.
-        # This allows Phoenix to detect trends instead of judging
-        # a product from one single day.
+        # --------------------------------------------------
+        # SEVEN HISTORICAL DATA POINTS
+        # --------------------------------------------------
+
         for days_ago in range(6, -1, -1):
 
             current_day = (
@@ -134,7 +187,10 @@ def seed_demo_data(db: Session) -> None:
 
             db.add(snapshot)
 
-    # Seven days of demo orders
+    # --------------------------------------------------
+    # SEVEN DAYS OF DEMO ORDERS
+    # --------------------------------------------------
+
     for days_ago in range(6, -1, -1):
 
         order_day = (
@@ -169,7 +225,10 @@ def seed_demo_data(db: Session) -> None:
 
             db.add(order)
 
-    # Demo operating costs
+    # --------------------------------------------------
+    # DEMO OPERATING COSTS
+    # --------------------------------------------------
+
     for days_ago in range(6, -1, -1):
 
         current_day = (
@@ -186,7 +245,10 @@ def seed_demo_data(db: Session) -> None:
             )
         )
 
-    # Demo advertising data
+    # --------------------------------------------------
+    # DEMO ADVERTISING DATA
+    # --------------------------------------------------
+
     for days_ago in range(6, -1, -1):
 
         current_day = (
@@ -203,5 +265,9 @@ def seed_demo_data(db: Session) -> None:
                 known=True,
             )
         )
+
+    # --------------------------------------------------
+    # SAVE
+    # --------------------------------------------------
 
     db.commit()
