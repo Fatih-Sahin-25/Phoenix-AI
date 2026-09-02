@@ -1,3 +1,4 @@
+```tsx
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -36,7 +37,6 @@ import {
 
 import type {
   Dashboard,
-  MarketCountry,
   MarketIntelligence,
   Product,
   SalesData,
@@ -162,15 +162,6 @@ function App() {
   const recommendations =
     data?.recommendations ?? [];
 
-  const bestProduct =
-    products.length > 0
-      ? [...products].sort(
-          (a, b) =>
-            (b.phoenix_score ?? 0) -
-            (a.phoenix_score ?? 0)
-        )[0]
-      : null;
-
   const navItems: Page[] = [
     "Overview",
     "Market Intelligence",
@@ -183,10 +174,6 @@ function App() {
 
   return (
     <div className="app">
-
-      {/* ================================================= */}
-      {/* SIDEBAR */}
-      {/* ================================================= */}
 
       <aside className="sidebar">
 
@@ -253,16 +240,7 @@ function App() {
 
       </aside>
 
-
-      {/* ================================================= */}
-      {/* MAIN */}
-      {/* ================================================= */}
-
       <main>
-
-        {/* ================================================= */}
-        {/* TOPBAR */}
-        {/* ================================================= */}
 
         <header className="topbar">
 
@@ -317,11 +295,6 @@ function App() {
 
         </header>
 
-
-        {/* ================================================= */}
-        {/* ERROR */}
-        {/* ================================================= */}
-
         {error && (
           <div className="error">
 
@@ -336,11 +309,6 @@ function App() {
           </div>
         )}
 
-
-        {/* ================================================= */}
-        {/* OVERVIEW */}
-        {/* ================================================= */}
-
         {page === "Overview" && (
           <OverviewPage
             data={data}
@@ -352,11 +320,6 @@ function App() {
           />
         )}
 
-
-        {/* ================================================= */}
-        {/* MARKET INTELLIGENCE */}
-        {/* ================================================= */}
-
         {page ===
           "Market Intelligence" && (
           <MarketIntelligencePage
@@ -367,11 +330,6 @@ function App() {
           />
         )}
 
-
-        {/* ================================================= */}
-        {/* PRODUCTS */}
-        {/* ================================================= */}
-
         {page === "Products" && (
           <ProductsPage
             products={products}
@@ -380,11 +338,6 @@ function App() {
             startDemo={startDemo}
           />
         )}
-
-
-        {/* ================================================= */}
-        {/* SALES */}
-        {/* ================================================= */}
 
         {page === "Sales" && (
           <SalesPage
@@ -395,11 +348,6 @@ function App() {
           />
         )}
 
-
-        {/* ================================================= */}
-        {/* FINANCE */}
-        {/* ================================================= */}
-
         {page === "Finance" && (
           <FinancePage
             finance={finance}
@@ -409,22 +357,12 @@ function App() {
           />
         )}
 
-
-        {/* ================================================= */}
-        {/* STRATEGIES */}
-        {/* ================================================= */}
-
         {page === "Strategies" && (
           <ComingSoon
             title="Strategies"
             icon={<Target size={34} />}
           />
         )}
-
-
-        {/* ================================================= */}
-        {/* REPORTS */}
-        {/* ================================================= */}
 
         {page === "Reports" && (
           <ReportsPage
@@ -434,11 +372,6 @@ function App() {
             startDemo={startDemo}
           />
         )}
-
-
-        {/* ================================================= */}
-        {/* FOOTER */}
-        {/* ================================================= */}
 
         <footer>
 
@@ -524,7 +457,6 @@ function OverviewPage({
 
       </section>
 
-
       <section className="cards">
 
         <Metric
@@ -564,7 +496,6 @@ function OverviewPage({
         />
 
       </section>
-
 
       <section className="lower">
 
@@ -645,7 +576,6 @@ function OverviewPage({
           </div>
 
         </div>
-
 
         <div className="panel">
 
@@ -865,7 +795,6 @@ function MarketIntelligencePage({
 
       </section>
 
-
       <section className="market-kpis">
 
         <div className="market-kpi">
@@ -887,7 +816,6 @@ function MarketIntelligencePage({
           </div>
 
         </div>
-
 
         <div className="market-kpi">
 
@@ -913,7 +841,6 @@ function MarketIntelligencePage({
 
         </div>
 
-
         <div className="market-kpi">
 
           <div className="market-kpi-icon">
@@ -938,7 +865,6 @@ function MarketIntelligencePage({
 
         </div>
 
-
         <div className="market-kpi">
 
           <div className="market-kpi-icon">
@@ -961,7 +887,6 @@ function MarketIntelligencePage({
         </div>
 
       </section>
-
 
       <section className="market-grid">
 
@@ -1002,9 +927,9 @@ function MarketIntelligencePage({
                     (geo) => (
                       <Geography
                         key={
-                          geo.r
-                            .properties
-                            .name
+                          geo.properties?.name ??
+                          geo.id ??
+                          Math.random()
                         }
                         geography={
                           geo
@@ -1102,7 +1027,6 @@ function MarketIntelligencePage({
           </p>
 
         </div>
-
 
         <div className="panel opportunity-panel">
 
@@ -1210,7 +1134,6 @@ function MarketIntelligencePage({
 
       </section>
 
-
       <section className="panel live-intelligence">
 
         <div className="panel-head">
@@ -1244,7 +1167,6 @@ function MarketIntelligencePage({
 
         </div>
 
-
         <div className="intelligence-grid">
 
           <div className="intelligence-item">
@@ -1269,7 +1191,6 @@ function MarketIntelligencePage({
 
           </div>
 
-
           <div className="intelligence-item">
 
             <div className="intelligence-icon">
@@ -1291,7 +1212,6 @@ function MarketIntelligencePage({
             </div>
 
           </div>
-
 
           <div className="intelligence-item">
 
@@ -1319,7 +1239,6 @@ function MarketIntelligencePage({
 
       </section>
 
-
       <section className="panel">
 
         <div className="panel-head">
@@ -1341,7 +1260,6 @@ function MarketIntelligencePage({
           </span>
 
         </div>
-
 
         <div className="market-table">
 
@@ -1372,7 +1290,6 @@ function MarketIntelligencePage({
             </span>
 
           </div>
-
 
           {countries.map(
             (country) => (
@@ -1589,7 +1506,6 @@ function ProductsPage({
 
       </section>
 
-
       <section className="panel">
 
         <div className="panel-head">
@@ -1650,7 +1566,6 @@ function ProductsPage({
 
         </div>
 
-
         <div className="table">
 
           <div className="row head">
@@ -1680,7 +1595,6 @@ function ProductsPage({
             </span>
 
           </div>
-
 
           {filteredProducts.map(
             (product) => (
@@ -1726,7 +1640,6 @@ function ProductsPage({
                 </span>
 
               </div>
-
             )
           )}
 
@@ -1867,7 +1780,6 @@ function SalesPage({
 
       </section>
 
-
       <section className="sales-cards">
 
         <SalesCard
@@ -1914,7 +1826,6 @@ function SalesPage({
 
       </section>
 
-
       <section className="panel">
 
         <div className="panel-head">
@@ -1938,7 +1849,6 @@ function SalesPage({
           </span>
 
         </div>
-
 
         <div className="sales-period-info">
 
@@ -1988,7 +1898,6 @@ function SalesPage({
 
       </section>
 
-
       <section className="panel">
 
         <div className="panel-head">
@@ -2016,7 +1925,6 @@ function SalesPage({
           <BarChart3 size={22} />
 
         </div>
-
 
         <div className="sales-chart">
 
@@ -2073,7 +1981,6 @@ function SalesPage({
 
       </section>
 
-
       <section className="panel">
 
         <div className="panel-head">
@@ -2095,7 +2002,6 @@ function SalesPage({
           </span>
 
         </div>
-
 
         <div className="table sales-table">
 
@@ -2122,7 +2028,6 @@ function SalesPage({
             </span>
 
           </div>
-
 
           {productSales.map(
             (
@@ -2212,7 +2117,6 @@ function SalesPage({
 
       </section>
 
-
       <section className="sales-analysis-grid">
 
         <div className="panel">
@@ -2234,7 +2138,6 @@ function SalesPage({
             <Target size={22} />
 
           </div>
-
 
           <div className="sales-signal">
 
@@ -2270,7 +2173,6 @@ function SalesPage({
 
         </div>
 
-
         <div className="panel">
 
           <div className="panel-head">
@@ -2290,7 +2192,6 @@ function SalesPage({
             <Package size={22} />
 
           </div>
-
 
           {bestProduct ? (
 
@@ -2336,7 +2237,6 @@ function SalesPage({
         </div>
 
       </section>
-
 
       <div className="sales-disclaimer">
 
@@ -2481,7 +2381,6 @@ function FinancePage({
 
       </section>
 
-
       <section className="finance-cards">
 
         <FinanceCard
@@ -2532,7 +2431,6 @@ function FinancePage({
 
       </section>
 
-
       <section className="panel">
 
         <div className="panel-head">
@@ -2566,7 +2464,6 @@ function FinancePage({
           </span>
 
         </div>
-
 
         <div className="period">
 
@@ -2617,7 +2514,6 @@ function FinancePage({
 
       </section>
 
-
       {!known && (
         <section className="missing-data">
 
@@ -2649,7 +2545,6 @@ function FinancePage({
 
         </section>
       )}
-
 
       {known && (
         <section className="complete-data">
@@ -2807,7 +2702,6 @@ function ReportsPage({
     );
   }
 
-
   const knownFinance =
     finance?.data_quality?.state ===
     "KNOWN";
@@ -2826,7 +2720,6 @@ function ReportsPage({
     finance?.total_costs?.value ??
     null;
 
-
   const bestProduct =
     products.length > 0
       ? [...products].sort(
@@ -2835,7 +2728,6 @@ function ReportsPage({
             (a.phoenix_score ?? 0)
         )[0]
       : null;
-
 
   const strongestProduct =
     products.length > 0
@@ -2846,7 +2738,6 @@ function ReportsPage({
         )[0]
       : null;
 
-
   const strongestMarket =
     market?.countries?.length
       ? [...market.countries].sort(
@@ -2856,7 +2747,6 @@ function ReportsPage({
         )[0]
       : null;
 
-
   const highPriorityRecommendations =
     recommendations.filter(
       (item) =>
@@ -2864,13 +2754,8 @@ function ReportsPage({
         "high"
     );
 
-
   return (
     <div className="reports-page">
-
-      {/* ================================================= */}
-      {/* REPORT HERO */}
-      {/* ================================================= */}
 
       <section className="reports-hero">
 
@@ -2906,7 +2791,6 @@ function ReportsPage({
 
         </div>
 
-
         <div className="reports-hero-actions">
 
           <div className="reports-readonly">
@@ -2916,7 +2800,6 @@ function ReportsPage({
             READ ONLY
 
           </div>
-
 
           <button
             type="button"
@@ -2944,11 +2827,6 @@ function ReportsPage({
 
       </section>
 
-
-      {/* ================================================= */}
-      {/* REPORT META */}
-      {/* ================================================= */}
-
       <section className="reports-meta">
 
         <div className="reports-meta-item">
@@ -2963,7 +2841,6 @@ function ReportsPage({
 
         </div>
 
-
         <div className="reports-meta-item">
 
           <span>
@@ -2977,7 +2854,6 @@ function ReportsPage({
 
         </div>
 
-
         <div className="reports-meta-item">
 
           <span>
@@ -2990,7 +2866,6 @@ function ReportsPage({
           </strong>
 
         </div>
-
 
         <div className="reports-meta-item">
 
@@ -3009,11 +2884,6 @@ function ReportsPage({
         </div>
 
       </section>
-
-
-      {/* ================================================= */}
-      {/* EXECUTIVE SUMMARY */}
-      {/* ================================================= */}
 
       <section className="panel reports-summary">
 
@@ -3042,7 +2912,6 @@ function ReportsPage({
 
         </div>
 
-
         <div className="reports-kpi-grid">
 
           <div className="report-kpi">
@@ -3070,7 +2939,6 @@ function ReportsPage({
             </small>
 
           </div>
-
 
           <div className="report-kpi">
 
@@ -3105,7 +2973,6 @@ function ReportsPage({
 
           </div>
 
-
           <div className="report-kpi">
 
             <div className="report-kpi-icon">
@@ -3125,7 +2992,6 @@ function ReportsPage({
             </small>
 
           </div>
-
 
           <div className="report-kpi">
 
@@ -3150,11 +3016,6 @@ function ReportsPage({
         </div>
 
       </section>
-
-
-      {/* ================================================= */}
-      {/* AI REPORT */}
-      {/* ================================================= */}
 
       <section className="panel phoenix-report">
 
@@ -3182,7 +3043,6 @@ function ReportsPage({
 
         </div>
 
-
         <div className="phoenix-report-body">
 
           <div className="phoenix-report-mark">
@@ -3201,11 +3061,6 @@ function ReportsPage({
         </div>
 
       </section>
-
-
-      {/* ================================================= */}
-      {/* PERFORMANCE OVERVIEW */}
-      {/* ================================================= */}
 
       <section className="reports-two-column">
 
@@ -3228,7 +3083,6 @@ function ReportsPage({
             <Package size={22} />
 
           </div>
-
 
           <div className="report-insight-list">
 
@@ -3262,7 +3116,6 @@ function ReportsPage({
 
             </div>
 
-
             <div className="report-insight">
 
               <div className="report-insight-icon">
@@ -3295,7 +3148,6 @@ function ReportsPage({
 
             </div>
 
-
             <div className="report-insight">
 
               <div className="report-insight-icon">
@@ -3325,7 +3177,6 @@ function ReportsPage({
 
         </div>
 
-
         <div className="panel">
 
           <div className="panel-head">
@@ -3345,7 +3196,6 @@ function ReportsPage({
             <Globe2 size={22} />
 
           </div>
-
 
           <div className="report-market-highlight">
 
@@ -3377,7 +3227,6 @@ function ReportsPage({
 
           </div>
 
-
           <div className="report-market-stats">
 
             <div>
@@ -3391,7 +3240,6 @@ function ReportsPage({
               </strong>
 
             </div>
-
 
             <div>
 
@@ -3412,11 +3260,6 @@ function ReportsPage({
 
       </section>
 
-
-      {/* ================================================= */}
-      {/* FINANCE STATUS */}
-      {/* ================================================= */}
-
       <section className="panel reports-finance-status">
 
         <div className="panel-head">
@@ -3432,7 +3275,6 @@ function ReportsPage({
             </h2>
 
           </div>
-
 
           {knownFinance ? (
 
@@ -3457,7 +3299,6 @@ function ReportsPage({
           )}
 
         </div>
-
 
         {knownFinance ? (
 
@@ -3508,7 +3349,6 @@ function ReportsPage({
                 connected.
               </p>
 
-
               {finance?.data_quality
                 ?.missing &&
                 finance.data_quality
@@ -3537,11 +3377,6 @@ function ReportsPage({
 
       </section>
 
-
-      {/* ================================================= */}
-      {/* RECOMMENDATIONS */}
-      {/* ================================================= */}
-
       <section className="panel reports-recommendations">
 
         <div className="panel-head">
@@ -3569,7 +3404,6 @@ function ReportsPage({
           <Target size={22} />
 
         </div>
-
 
         {recommendations.length >
         0 ? (
@@ -3662,11 +3496,6 @@ function ReportsPage({
 
       </section>
 
-
-      {/* ================================================= */}
-      {/* PRIORITY SIGNAL */}
-      {/* ================================================= */}
-
       <section className="reports-priority">
 
         <div className="reports-priority-icon">
@@ -3700,7 +3529,6 @@ function ReportsPage({
 
         </div>
 
-
         <div className="reports-priority-status">
 
           <span />
@@ -3710,11 +3538,6 @@ function ReportsPage({
         </div>
 
       </section>
-
-
-      {/* ================================================= */}
-      {/* READ ONLY NOTICE */}
-      {/* ================================================= */}
 
       <div className="reports-disclaimer">
 
@@ -3780,3 +3603,4 @@ function ComingSoon({
 }
 
 export default App;
+```
