@@ -1,31 +1,25 @@
-import {
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
-
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
-  Brain,
-  Globe2,
-  RefreshCw,
-  ShieldCheck,
-  TrendingUp,
-  Package,
-  Wallet,
-  ShoppingCart,
-  Receipt,
-  CircleDollarSign,
-  Zap,
-  Target,
-  MapPin,
-  ArrowUpRight,
-  Search,
-  BarChart3,
   AlertTriangle,
+  ArrowUpRight,
+  BarChart3,
+  Brain,
   CheckCircle2,
+  CircleDollarSign,
+  Globe2,
+  MapPin,
+  Package,
+  Receipt,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  ShoppingCart,
+  Target,
+  TrendingUp,
+  Wallet,
+  Zap,
 } from "lucide-react";
-
 import {
   ComposableMap,
   Geographies,
@@ -42,9 +36,9 @@ import {
 
 import type {
   Dashboard,
-  Product,
   MarketCountry,
   MarketIntelligence,
+  Product,
   SalesData,
 } from "./types";
 
@@ -57,54 +51,43 @@ type Page =
   | "Strategies"
   | "Reports";
 
-const navigation: Page[] = [
-  "Overview",
-  "Market Intelligence",
-  "Products",
-  "Sales",
-  "Finance",
-  "Strategies",
-  "Reports",
-];
-
 const GEO_URL =
   "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
 
-function money(
-  value: number | null | undefined
-) {
-  if (value == null) return "—";
+function money(value: number | null | undefined) {
+  if (value == null) {
+    return "—";
+  }
 
   return new Intl.NumberFormat("de-DE", {
     style: "currency",
     currency: "EUR",
+    maximumFractionDigits: 0,
   }).format(value);
 }
 
-function percent(
-  value: number | null | undefined
-) {
-  if (value == null) return "—";
+function percent(value: number | null | undefined) {
+  if (value == null) {
+    return "—";
+  }
 
   return `${value.toFixed(1)}%`;
 }
 
-function score(
-  value: number | null | undefined
-) {
-  if (value == null) return "—";
+function score(value: number | null | undefined) {
+  if (value == null) {
+    return "—";
+  }
 
   return value.toFixed(1);
 }
 
-export default function App() {
+function App() {
   const [data, setData] =
     useState<Dashboard | null>(null);
 
   const [marketData, setMarketData] =
-    useState<MarketIntelligence | null>(
-      null
-    );
+    useState<MarketIntelligence | null>(null);
 
   const [salesData, setSalesData] =
     useState<SalesData | null>(null);
@@ -116,53 +99,42 @@ export default function App() {
     useState("");
 
   const [page, setPage] =
-    useState<Page>(
-      "Market Intelligence"
-    );
+    useState<Page>("Market Intelligence");
 
-  async function refresh() {
-    setLoading(true);
-    setError("");
-
+  const refresh = async () => {
     try {
-      const dashboard =
-        await getDashboard();
+      setLoading(true);
+      setError("");
+
+      const [
+        dashboard,
+        market,
+        sales,
+      ] = await Promise.all([
+        getDashboard(),
+        getMarketIntelligence(),
+        getSales(),
+      ]);
 
       setData(dashboard);
-
-      try {
-        const market =
-          await getMarketIntelligence();
-
-        setMarketData(market);
-      } catch {
-        setMarketData(null);
-      }
-
-      try {
-        const sales =
-          await getSales();
-
-        setSalesData(sales);
-      } catch {
-        setSalesData(null);
-      }
+      setMarketData(market);
+      setSalesData(sales);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Phoenix Backend nicht erreichbar."
+          : "Unable to load Phoenix data."
       );
     } finally {
       setLoading(false);
     }
-  }
+  };
 
-  async function startDemo() {
-    setLoading(true);
-    setError("");
-
+  const startDemo = async () => {
     try {
+      setLoading(true);
+      setError("");
+
       await seedDemo();
 
       await refresh();
@@ -170,12 +142,12 @@ export default function App() {
       setError(
         err instanceof Error
           ? err.message
-          : "Demo konnte nicht gestartet werden."
+          : "Unable to start demo data."
       );
-
+    } finally {
       setLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
     refresh();
@@ -187,8 +159,34 @@ export default function App() {
   const finance =
     data?.finance;
 
+  const recommendations =
+    data?.recommendations ?? [];
+
+  const bestProduct =
+    products.length > 0
+      ? [...products].sort(
+          (a, b) =>
+            (b.phoenix_score ?? 0) -
+            (a.phoenix_score ?? 0)
+        )[0]
+      : null;
+
+  const navItems: Page[] = [
+    "Overview",
+    "Market Intelligence",
+    "Products",
+    "Sales",
+    "Finance",
+    "Strategies",
+    "Reports",
+  ];
+
   return (
     <div className="app">
+
+      {/* ================================================= */}
+      {/* SIDEBAR */}
+      {/* ================================================= */}
 
       <aside className="sidebar">
 
@@ -200,20 +198,19 @@ export default function App() {
 
           <div>
             <strong>
-              Phoenix
+              Phoenix AI
             </strong>
 
             <small>
-              AI v
-              {data?.system?.version ??
-                "0.1"}
+              Business Intelligence
             </small>
           </div>
 
         </div>
 
         <nav>
-          {navigation.map(
+
+          {navItems.map(
             (item) => (
               <button
                 key={item}
@@ -231,22 +228,23 @@ export default function App() {
               </button>
             )
           )}
+
         </nav>
 
         <div className="side-note">
 
-          <ShieldCheck size={18} />
+          <ShieldCheck size={17} />
 
           <div>
 
             <strong>
-              Human controlled
+              READ ONLY
             </strong>
 
             <small>
-              Phoenix recommends.
-              <br />
-              You decide.
+              Phoenix observes,
+              analyzes and
+              recommends.
             </small>
 
           </div>
@@ -255,14 +253,23 @@ export default function App() {
 
       </aside>
 
+
+      {/* ================================================= */}
+      {/* MAIN */}
+      {/* ================================================= */}
+
       <main>
+
+        {/* ================================================= */}
+        {/* TOPBAR */}
+        {/* ================================================= */}
 
         <header className="topbar">
 
           <div>
 
             <p className="eyebrow">
-              E-COMMERCE INTELLIGENCE
+              PHOENIX AI
             </p>
 
             <h1>
@@ -270,14 +277,9 @@ export default function App() {
             </h1>
 
             <p className="muted">
-
-              {page ===
-              "Market Intelligence"
-                ? "Discover where the next profitable market opportunity is hiding."
-                : page === "Sales"
-                ? "Understand revenue, orders and product sales performance."
-                : `${page} — Phoenix AI intelligence module.`}
-
+              Intelligent business
+              analysis and decision
+              support.
             </p>
 
           </div>
@@ -286,27 +288,39 @@ export default function App() {
 
             <button
               type="button"
-              onClick={startDemo}
-              disabled={loading}
-            >
-              {loading
-                ? "Loading..."
-                : "Start Demo"}
-            </button>
-
-            <button
-              type="button"
               className="icon-btn"
               onClick={refresh}
               disabled={loading}
               title="Refresh"
             >
-              <RefreshCw size={18} />
+              <RefreshCw
+                size={17}
+                className={
+                  loading
+                    ? "reports-spin"
+                    : ""
+                }
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={startDemo}
+              disabled={loading}
+            >
+              {loading
+                ? "Loading..."
+                : "Demo Data"}
             </button>
 
           </div>
 
         </header>
+
+
+        {/* ================================================= */}
+        {/* ERROR */}
+        {/* ================================================= */}
 
         {error && (
           <div className="error">
@@ -315,41 +329,62 @@ export default function App() {
               Phoenix connection error
             </strong>
 
-            <p>{error}</p>
-
-            <button
-              type="button"
-              onClick={startDemo}
-            >
-              Start Demo Mode
-            </button>
+            <p>
+              {error}
+            </p>
 
           </div>
         )}
 
+
+        {/* ================================================= */}
+        {/* OVERVIEW */}
+        {/* ================================================= */}
+
         {page === "Overview" && (
-          <Overview
+          <OverviewPage
             data={data}
             products={products}
             finance={finance}
-            startDemo={startDemo}
+            recommendations={
+              recommendations
+            }
           />
         )}
+
+
+        {/* ================================================= */}
+        {/* MARKET INTELLIGENCE */}
+        {/* ================================================= */}
 
         {page ===
           "Market Intelligence" && (
           <MarketIntelligencePage
-            marketData={marketData}
+            data={marketData}
             loading={loading}
             refresh={refresh}
+            startDemo={startDemo}
           />
         )}
+
+
+        {/* ================================================= */}
+        {/* PRODUCTS */}
+        {/* ================================================= */}
 
         {page === "Products" && (
           <ProductsPage
             products={products}
+            loading={loading}
+            refresh={refresh}
+            startDemo={startDemo}
           />
         )}
+
+
+        {/* ================================================= */}
+        {/* SALES */}
+        {/* ================================================= */}
 
         {page === "Sales" && (
           <SalesPage
@@ -360,41 +395,60 @@ export default function App() {
           />
         )}
 
+
+        {/* ================================================= */}
+        {/* FINANCE */}
+        {/* ================================================= */}
+
         {page === "Finance" && (
           <FinancePage
-            data={data}
             finance={finance}
+            loading={loading}
+            refresh={refresh}
+            startDemo={startDemo}
           />
         )}
+
+
+        {/* ================================================= */}
+        {/* STRATEGIES */}
+        {/* ================================================= */}
 
         {page === "Strategies" && (
           <ComingSoon
-            page="Strategies"
-            icon={<Brain size={40} />}
+            title="Strategies"
+            icon={<Target size={34} />}
           />
         )}
 
+
+        {/* ================================================= */}
+        {/* REPORTS */}
+        {/* ================================================= */}
+
         {page === "Reports" && (
-          <ComingSoon
-            page="Reports"
-            icon={<Receipt size={40} />}
+          <ReportsPage
+            data={data}
+            loading={loading}
+            refresh={refresh}
+            startDemo={startDemo}
           />
         )}
+
+
+        {/* ================================================= */}
+        {/* FOOTER */}
+        {/* ================================================= */}
 
         <footer>
 
           <span>
-            Phoenix AI v
-            {data?.system?.version ??
-              "0.1"}
+            Phoenix AI v0.1.0
           </span>
 
           <span>
-            READ ONLY
-          </span>
-
-          <span>
-            Human decision required
+            READ ONLY · Human
+            controlled
           </span>
 
         </footer>
@@ -405,76 +459,357 @@ export default function App() {
   );
 }
 
-/* ================================================= */
+
+/* ========================================================= */
+/* OVERVIEW */
+/* ========================================================= */
+
+function OverviewPage({
+  data,
+  products,
+  finance,
+  recommendations,
+}: {
+  data: Dashboard | null;
+  products: Product[];
+  finance: Dashboard["finance"];
+  recommendations: Dashboard["recommendations"];
+}) {
+  return (
+    <>
+
+      <section className="hero-grid">
+
+        <div className="hero-card">
+
+          <div className="hero-icon">
+            <Brain size={23} />
+          </div>
+
+          <div>
+
+            <p className="eyebrow">
+              PHOENIX INTELLIGENCE
+            </p>
+
+            <h2>
+              Business intelligence
+              at a glance.
+            </h2>
+
+            <p>
+              Phoenix observes your
+              business data, identifies
+              important signals and
+              turns them into clear
+              recommendations.
+            </p>
+
+          </div>
+
+        </div>
+
+        <div className="status-card">
+
+          <span className="online-dot" />
+
+          SYSTEM ONLINE
+
+          <small>
+            {data?.system?.mode ??
+              "READ_ONLY"}
+          </small>
+
+        </div>
+
+      </section>
+
+
+      <section className="cards">
+
+        <Metric
+          title="Revenue"
+          value={money(
+            finance?.revenue?.value
+          )}
+          icon={<Wallet />}
+        />
+
+        <Metric
+          title="Orders"
+          value={
+            finance?.orders?.value != null
+              ? String(
+                  finance.orders.value
+                )
+              : "—"
+          }
+          icon={<ShoppingCart />}
+        />
+
+        <Metric
+          title="Profit"
+          value={money(
+            finance?.profit?.value
+          )}
+          icon={<TrendingUp />}
+        />
+
+        <Metric
+          title="Products"
+          value={String(
+            products.length
+          )}
+          icon={<Package />}
+        />
+
+      </section>
+
+
+      <section className="lower">
+
+        <div className="panel">
+
+          <div className="panel-head">
+
+            <div>
+
+              <p className="eyebrow">
+                PRODUCTS
+              </p>
+
+              <h2>
+                Product intelligence
+              </h2>
+
+            </div>
+
+            <BarChart3 size={22} />
+
+          </div>
+
+          <div className="table">
+
+            <div className="row head">
+              <span>Product</span>
+              <span>Score</span>
+              <span>Growth</span>
+              <span>Margin</span>
+              <span>Inventory</span>
+              <span>Status</span>
+            </div>
+
+            {products.map(
+              (product) => (
+                <div
+                  className="row"
+                  key={
+                    product.product
+                  }
+                >
+                  <strong>
+                    {product.product}
+                  </strong>
+
+                  <span className="score">
+                    {score(
+                      product.phoenix_score
+                    )}
+                  </span>
+
+                  <span>
+                    {percent(
+                      product.growth_percent
+                    )}
+                  </span>
+
+                  <span>
+                    {percent(
+                      product.margin_percent
+                    )}
+                  </span>
+
+                  <span>
+                    {product.inventory ??
+                      "—"}
+                  </span>
+
+                  <span className="status">
+                    {product.status ??
+                      "UNKNOWN"}
+                  </span>
+                </div>
+              )
+            )}
+
+          </div>
+
+        </div>
+
+
+        <div className="panel">
+
+          <div className="panel-head">
+
+            <div>
+
+              <p className="eyebrow">
+                RECOMMENDATIONS
+              </p>
+
+              <h2>
+                Phoenix signals
+              </h2>
+
+            </div>
+
+            <Target size={22} />
+
+          </div>
+
+          <div className="recommendations">
+
+            {recommendations?.map(
+              (recommendation, index) => (
+
+                <div
+                  className="rec"
+                  key={`${recommendation.title}-${index}`}
+                >
+
+                  <span
+                    className={`rec-dot ${
+                      recommendation.level?.toLowerCase() ??
+                      ""
+                    }`}
+                  />
+
+                  <div>
+
+                    <strong>
+                      {
+                        recommendation.title
+                      }
+                    </strong>
+
+                    <p>
+                      {
+                        recommendation.body
+                      }
+                    </p>
+
+                  </div>
+
+                </div>
+
+              )
+            )}
+
+          </div>
+
+        </div>
+
+      </section>
+
+    </>
+  );
+}
+
+
+/* ========================================================= */
+/* METRIC */
+/* ========================================================= */
+
+function Metric({
+  title,
+  value,
+  icon,
+}: {
+  title: string;
+  value: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <div className="metric">
+
+      <div className="metric-icon">
+        {icon}
+      </div>
+
+      <p>
+        {title}
+      </p>
+
+      <h2>
+        {value}
+      </h2>
+
+    </div>
+  );
+}
+
+
+/* ========================================================= */
 /* MARKET INTELLIGENCE */
-/* ================================================= */
+/* ========================================================= */
 
 function MarketIntelligencePage({
-  marketData,
+  data,
   loading,
   refresh,
+  startDemo,
 }: {
-  marketData:
-    | MarketIntelligence
-    | null;
-
+  data: MarketIntelligence | null;
   loading: boolean;
-
   refresh: () => void;
+  startDemo: () => void;
 }) {
   const countries =
-    marketData?.countries ?? [];
+    data?.countries ?? [];
 
-  const strongest = useMemo(() => {
-    if (!countries.length)
-      return [];
+  const strongest =
+    countries.length > 0
+      ? [...countries].sort(
+          (a, b) =>
+            b.opportunity_score -
+            a.opportunity_score
+        )[0]
+      : null;
 
-    const sorted = [
-      ...countries,
-    ].sort(
-      (a, b) =>
-        b.opportunity_score -
-        a.opportunity_score
+  if (!data) {
+    return (
+      <div className="market-page">
+
+        <section className="panel empty">
+
+          <Globe2 size={40} />
+
+          <p>
+            No market intelligence
+            available yet.
+          </p>
+
+          <button
+            type="button"
+            onClick={startDemo}
+            disabled={loading}
+          >
+            Start Demo Data
+          </button>
+
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+          >
+            Refresh
+          </button>
+
+        </section>
+
+      </div>
     );
-
-    return sorted.slice(0, 5);
-  }, [countries]);
-
-  const averageSuccess =
-    useMemo(() => {
-      if (!countries.length)
-        return 0;
-
-      return (
-        countries.reduce(
-          (
-            sum: number,
-            country: MarketCountry
-          ) =>
-            sum +
-            country.success_probability,
-          0
-        ) / countries.length
-      );
-    }, [countries]);
-
-  const averageGrowth =
-    useMemo(() => {
-      if (!countries.length)
-        return 0;
-
-      return (
-        countries.reduce(
-          (
-            sum: number,
-            country: MarketCountry
-          ) =>
-            sum +
-            country.growth_percent,
-          0
-        ) / countries.length
-      );
-    }, [countries]);
+  }
 
   return (
     <div className="market-page">
@@ -484,7 +819,7 @@ function MarketIntelligencePage({
         <div className="market-hero-content">
 
           <div className="hero-icon">
-            <Globe2 size={30} />
+            <Globe2 size={25} />
           </div>
 
           <div>
@@ -494,16 +829,15 @@ function MarketIntelligencePage({
             </p>
 
             <h2>
-              Find the next market
-              worth entering.
+              Global market
+              opportunities.
             </h2>
 
             <p>
-              Phoenix scans market signals,
-              product demand, growth,
-              competition and expected
-              profitability to identify
-              promising opportunities.
+              Phoenix analyzes market
+              signals, product demand,
+              growth, competition and
+              opportunity potential.
             </p>
 
           </div>
@@ -517,14 +851,12 @@ function MarketIntelligencePage({
           <div>
 
             <strong>
-              MARKET ENGINE ONLINE
+              INTELLIGENCE ONLINE
             </strong>
 
             <small>
-              Monitoring{" "}
-              {marketData?.count ??
-                0}{" "}
-              markets
+              {data.count} markets
+              analyzed
             </small>
 
           </div>
@@ -533,45 +865,103 @@ function MarketIntelligencePage({
 
       </section>
 
+
       <section className="market-kpis">
 
-        <MarketKPI
-          icon={<Globe2 />}
-          label="Markets analyzed"
-          value={String(
-            marketData?.count ?? 0
-          )}
-        />
+        <div className="market-kpi">
 
-        <MarketKPI
-          icon={<Target />}
-          label="Avg. AI success"
-          value={`${averageSuccess.toFixed(
-            1
-          )}%`}
-        />
+          <div className="market-kpi-icon">
+            <Globe2 />
+          </div>
 
-        <MarketKPI
-          icon={<TrendingUp />}
-          label="Avg. growth"
-          value={`${averageGrowth.toFixed(
-            1
-          )}%`}
-        />
+          <div>
 
-        <MarketKPI
-          icon={<Zap />}
-          label="Top opportunity"
-          value={
-            strongest[0]
-              ? strongest[0].opportunity_score.toFixed(
-                  1
-                )
-              : "—"
-          }
-        />
+            <span>
+              MARKETS
+            </span>
+
+            <strong>
+              {data.count}
+            </strong>
+
+          </div>
+
+        </div>
+
+
+        <div className="market-kpi">
+
+          <div className="market-kpi-icon">
+            <Target />
+          </div>
+
+          <div>
+
+            <span>
+              TOP OPPORTUNITY
+            </span>
+
+            <strong>
+              {strongest
+                ? strongest.opportunity_score.toFixed(
+                    1
+                  )
+                : "—"}
+            </strong>
+
+          </div>
+
+        </div>
+
+
+        <div className="market-kpi">
+
+          <div className="market-kpi-icon">
+            <TrendingUp />
+          </div>
+
+          <div>
+
+            <span>
+              TOP GROWTH
+            </span>
+
+            <strong>
+              {strongest
+                ? `${strongest.growth_percent.toFixed(
+                    1
+                  )}%`
+                : "—"}
+            </strong>
+
+          </div>
+
+        </div>
+
+
+        <div className="market-kpi">
+
+          <div className="market-kpi-icon">
+            <Package />
+          </div>
+
+          <div>
+
+            <span>
+              BEST PRODUCT
+            </span>
+
+            <strong>
+              {strongest?.best_product ??
+                "—"}
+            </strong>
+
+          </div>
+
+        </div>
 
       </section>
+
 
       <section className="market-grid">
 
@@ -582,18 +972,16 @@ function MarketIntelligencePage({
             <div>
 
               <p className="eyebrow">
-                GLOBAL MARKET SCAN
+                GLOBAL OPPORTUNITY MAP
               </p>
 
               <h2>
-                Opportunity World Map
+                Market potential
               </h2>
 
             </div>
 
-            <span className="tag">
-              LIVE ENGINE
-            </span>
+            <MapPin size={22} />
 
           </div>
 
@@ -603,15 +991,10 @@ function MarketIntelligencePage({
               projectionConfig={{
                 scale: 145,
               }}
-              style={{
-                width: "100%",
-                height: "100%",
-              }}
             >
 
-              <Geographies
-                geography={GEO_URL}
-              >
+              <Geographies geography={GEO_URL}>
+
                 {({
                   geographies,
                 }) =>
@@ -619,48 +1002,34 @@ function MarketIntelligencePage({
                     (geo) => (
                       <Geography
                         key={
-                          geo.rsmKey
+                          geo.r
+                            .properties
+                            .name
                         }
                         geography={
                           geo
                         }
-                        style={{
-                          default: {
-                            fill: "#101826",
-                            stroke:
-                              "rgba(255,255,255,0.08)",
-                            strokeWidth: 0.5,
-                            outline:
-                              "none",
-                          },
-                          hover: {
-                            fill: "#18263a",
-                            outline:
-                              "none",
-                          },
-                          pressed: {
-                            fill: "#18263a",
-                            outline:
-                              "none",
-                          },
-                        }}
+                        fill="#141b26"
+                        stroke="#263143"
+                        strokeWidth={0.45}
                       />
                     )
                   )
                 }
+
               </Geographies>
 
               {countries.map(
-                (
-                  country: MarketCountry,
-                  index: number
-                ) => {
+                (country) => {
 
                   const coordinates =
                     getCountryCoordinates(
-                      country.country_code,
-                      index
+                      country.country_code
                     );
+
+                  if (!coordinates) {
+                    return null;
+                  }
 
                   return (
                     <Marker
@@ -672,35 +1041,25 @@ function MarketIntelligencePage({
                       }
                     >
 
-                      <g
-                        className="map-marker"
-                        style={{
-                          cursor:
-                            "pointer",
-                        }}
+                      <circle
+                        r={8}
+                        className="map-pulse"
+                      />
+
+                      <circle
+                        r={3}
+                        className="map-core"
+                      />
+
+                      <text
+                        textAnchor="middle"
+                        y={-9}
+                        className="map-label"
                       >
-
-                        <circle
-                          r={7}
-                          className="map-pulse"
-                        />
-
-                        <circle
-                          r={3.5}
-                          className="map-core"
-                        />
-
-                        <text
-                          textAnchor="middle"
-                          y={-12}
-                          className="map-label"
-                        >
-                          {
-                            country.country_code
-                          }
-                        </text>
-
-                      </g>
+                        {
+                          country.country_code
+                        }
+                      </text>
 
                     </Marker>
                   );
@@ -714,13 +1073,13 @@ function MarketIntelligencePage({
               <div>
 
                 <span>
-                  <span className="legend-dot" />
-                  Phoenix opportunity
+                  <i className="legend-dot" />
+                  Opportunity
                 </span>
 
                 <span>
-                  <span className="legend-dot weak" />
-                  Market signal
+                  <i className="legend-dot weak" />
+                  Other markets
                 </span>
 
               </div>
@@ -730,26 +1089,20 @@ function MarketIntelligencePage({
           </div>
 
           <div className="map-footer">
-
-            <MapPin size={16} />
-
-            <span>
-              Each signal represents a
-              market opportunity detected
-              by Phoenix.
-            </span>
-
+            <Globe2 size={14} />
+            Phoenix global market
+            intelligence
           </div>
 
           <p className="map-disclaimer">
-            Current visualization uses demo
-            market intelligence data. Real
-            external market providers can be
-            connected in the next development
-            phase.
+            Market opportunity scores are
+            analytical indicators and do
+            not represent guaranteed
+            business outcomes.
           </p>
 
         </div>
+
 
         <div className="panel opportunity-panel">
 
@@ -767,54 +1120,96 @@ function MarketIntelligencePage({
 
             </div>
 
-            <Target size={22} />
+            <span className="tag">
+              LIVE
+            </span>
 
           </div>
 
-          {strongest.length === 0 ? (
-            <div className="empty">
+          <div className="strongest-list">
 
-              <AlertTriangle size={22} />
-
-              <p>
-                No market data available.
-              </p>
-
-              <button
-                type="button"
-                onClick={refresh}
-                disabled={loading}
-              >
-                Refresh Market Data
-              </button>
-
-            </div>
-          ) : (
-            <div className="strongest-list">
-
-              {strongest.map(
+            {[...countries]
+              .sort(
+                (a, b) =>
+                  b.opportunity_score -
+                  a.opportunity_score
+              )
+              .slice(0, 6)
+              .map(
                 (
-                  country: MarketCountry,
-                  index: number
+                  country,
+                  index
                 ) => (
-                  <OpportunityCard
+
+                  <div
+                    className="opportunity-card"
                     key={
                       country.country_code
                     }
-                    country={country}
-                    rank={
-                      index + 1
-                    }
-                  />
+                  >
+
+                    <span className="rank">
+                      #{index + 1}
+                    </span>
+
+                    <div className="opportunity-icon">
+                      <Globe2 size={17} />
+                    </div>
+
+                    <div className="opportunity-info">
+
+                      <span>
+                        {
+                          country.country_code
+                        }
+                      </span>
+
+                      <strong>
+                        {
+                          country.country
+                        }
+                      </strong>
+
+                      <small>
+                        {
+                          country.best_product
+                        }
+                      </small>
+
+                    </div>
+
+                    <div className="opportunity-score-box">
+
+                      <strong>
+                        {
+                          country.opportunity_score.toFixed(
+                            1
+                          )
+                        }
+                      </strong>
+
+                      <span>
+                        SCORE
+                      </span>
+
+                    </div>
+
+                    <ArrowUpRight
+                      size={15}
+                      className="arrow"
+                    />
+
+                  </div>
+
                 )
               )}
 
-            </div>
-          )}
+          </div>
 
         </div>
 
       </section>
+
 
       <section className="panel live-intelligence">
 
@@ -823,17 +1218,18 @@ function MarketIntelligencePage({
           <div>
 
             <p className="eyebrow">
-              LIVE MARKET INTELLIGENCE
+              MARKET SIGNALS
             </p>
 
             <h2>
-              What Phoenix is monitoring
+              Live market intelligence
             </h2>
 
             <p className="panel-description">
-              Phoenix continuously evaluates
-              the signals that determine
-              whether a market is attractive.
+              Phoenix combines market
+              indicators to identify
+              attractive expansion
+              opportunities.
             </p>
 
           </div>
@@ -842,53 +1238,87 @@ function MarketIntelligencePage({
 
             <span className="online-dot" />
 
-            MONITORING
+            ANALYZING
 
           </div>
 
         </div>
 
+
         <div className="intelligence-grid">
 
-          <IntelligenceItem
-            icon={<Search />}
-            title="Demand"
-            text="Phoenix evaluates customer demand and identifies products with strong market pull."
-          />
+          <div className="intelligence-item">
 
-          <IntelligenceItem
-            icon={<TrendingUp />}
-            title="Growth"
-            text="Phoenix looks for markets where demand is accelerating rather than simply already being large."
-          />
+            <div className="intelligence-icon">
+              <TrendingUp />
+            </div>
 
-          <IntelligenceItem
-            icon={<CircleDollarSign />}
-            title="Margin"
-            text="Expected margin is considered so that high demand does not automatically become a bad investment."
-          />
+            <div>
 
-          <IntelligenceItem
-            icon={<ShieldCheck />}
-            title="Competition"
-            text="Phoenix evaluates competitive pressure and avoids treating crowded markets as automatically attractive."
-          />
+              <strong>
+                Demand
+              </strong>
 
-          <IntelligenceItem
-            icon={<BarChart3 />}
-            title="Success probability"
-            text="Signals are combined into an estimated probability that the product can perform successfully."
-          />
+              <p>
+                Phoenix evaluates
+                current demand signals
+                for each market.
+              </p>
 
-          <IntelligenceItem
-            icon={<Target />}
-            title="Opportunity score"
-            text="Phoenix combines multiple market signals into one decision-support score."
-          />
+            </div>
+
+          </div>
+
+
+          <div className="intelligence-item">
+
+            <div className="intelligence-icon">
+              <Activity />
+            </div>
+
+            <div>
+
+              <strong>
+                Growth
+              </strong>
+
+              <p>
+                Growth indicators help
+                identify markets with
+                positive momentum.
+              </p>
+
+            </div>
+
+          </div>
+
+
+          <div className="intelligence-item">
+
+            <div className="intelligence-icon">
+              <Target />
+            </div>
+
+            <div>
+
+              <strong>
+                Opportunity
+              </strong>
+
+              <p>
+                Phoenix ranks markets
+                according to overall
+                opportunity potential.
+              </p>
+
+            </div>
+
+          </div>
 
         </div>
 
       </section>
+
 
       <section className="panel">
 
@@ -897,11 +1327,11 @@ function MarketIntelligencePage({
           <div>
 
             <p className="eyebrow">
-              MARKET INTELLIGENCE DATABASE
+              MARKET DATABASE
             </p>
 
             <h2>
-              Country opportunities
+              Market intelligence
             </h2>
 
           </div>
@@ -912,28 +1342,41 @@ function MarketIntelligencePage({
 
         </div>
 
+
         <div className="market-table">
 
           <div className="market-row market-head">
 
-            <span>Country</span>
+            <span>
+              Country
+            </span>
 
-            <span>Best Product</span>
+            <span>
+              Product
+            </span>
 
-            <span>AI Success</span>
+            <span>
+              Opportunity
+            </span>
 
-            <span>Opportunity</span>
+            <span>
+              Growth
+            </span>
 
-            <span>Growth</span>
+            <span>
+              Demand
+            </span>
 
-            <span>Competition</span>
+            <span>
+              Status
+            </span>
 
           </div>
 
+
           {countries.map(
-            (
-              country: MarketCountry
-            ) => (
+            (country) => (
+
               <div
                 className="market-row"
                 key={
@@ -961,31 +1404,32 @@ function MarketIntelligencePage({
                   }
                 </span>
 
-                <span className="score">
-                  {
-                    country.success_probability
-                  }%
-                </span>
-
                 <span className="score opportunity-score">
                   {
-                    country.opportunity_score
+                    country.opportunity_score.toFixed(
+                      1
+                    )
                   }
                 </span>
 
                 <span>
                   {
-                    country.growth_percent
+                    country.growth_percent.toFixed(
+                      1
+                    )
                   }%
                 </span>
 
                 <span>
-                  {
-                    country.competition
-                  }
+                  {country.demand}
+                </span>
+
+                <span>
+                  {country.status}
                 </span>
 
               </div>
+
             )
           )}
 
@@ -997,302 +1441,154 @@ function MarketIntelligencePage({
   );
 }
 
-/* ================================================= */
-/* MARKET KPI */
-/* ================================================= */
 
-function MarketKPI({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="market-kpi">
-
-      <div className="market-kpi-icon">
-        {icon}
-      </div>
-
-      <div>
-
-        <span>
-          {label}
-        </span>
-
-        <strong>
-          {value}
-        </strong>
-
-      </div>
-
-    </div>
-  );
-}
-
-/* ================================================= */
-/* OPPORTUNITY CARD */
-/* ================================================= */
-
-function OpportunityCard({
-  country,
-  rank,
-}: {
-  country: MarketCountry;
-  rank: number;
-}) {
-  return (
-    <div className="opportunity-card">
-
-      <div className="rank">
-        #{rank}
-      </div>
-
-      <div className="opportunity-icon">
-        <Package size={20} />
-      </div>
-
-      <div className="opportunity-info">
-
-        <span>
-          {country.country}
-        </span>
-
-        <strong>
-          {country.best_product}
-        </strong>
-
-        <small>
-          {country.recommendation}
-        </small>
-
-      </div>
-
-      <div className="opportunity-score-box">
-
-        <strong>
-          {country.opportunity_score}
-        </strong>
-
-        <span>
-          SCORE
-        </span>
-
-      </div>
-
-      <ArrowUpRight
-        size={17}
-        className="arrow"
-      />
-
-    </div>
-  );
-}
-
-/* ================================================= */
+/* ========================================================= */
 /* COUNTRY COORDINATES */
-/* ================================================= */
+/* ========================================================= */
 
 function getCountryCoordinates(
-  code: string,
-  index: number
-): [number, number] {
-
+  code: string
+): [number, number] | null {
   const coordinates: Record<
     string,
     [number, number]
   > = {
-
-    US: [-100, 39],
-    CA: [-106, 56],
-    MX: [-102, 23],
-    BR: [-51, -10],
-    AR: [-64, -34],
-    GB: [-3, 55],
-    DE: [10, 51],
-    FR: [2, 46],
-    ES: [-4, 40],
-    IT: [12, 42],
-    NL: [5, 52],
-    TR: [35, 39],
-    SA: [45, 24],
-    AE: [54, 24],
-    IN: [78, 21],
-    CN: [104, 35],
-    JP: [138, 36],
-    KR: [127, 36],
-    AU: [134, -25],
-    ID: [118, -2],
-    SG: [103, 1],
-    ZA: [24, -29],
-
+    DE: [10.45, 51.16],
+    US: [-100, 38],
+    GB: [-3.4, 55.3],
+    FR: [2.2, 46.2],
+    IT: [12.5, 42.8],
+    ES: [-3.7, 40.4],
+    NL: [5.3, 52.1],
+    BE: [4.6, 50.8],
+    AT: [14.5, 47.5],
+    CH: [8.2, 46.8],
+    PL: [19.1, 52.1],
+    TR: [35.2, 39],
+    AE: [54.3, 24.4],
+    CA: [-106.3, 56.1],
+    AU: [133.8, -25.3],
+    JP: [138.2, 36.2],
+    KR: [127.8, 36.5],
+    IN: [78.9, 20.6],
+    BR: [-51.9, -14.2],
   };
 
-  if (coordinates[code]) {
-    return coordinates[code];
-  }
-
-  const fallback: [
-    number,
-    number
-  ][] = [
-
-    [10, 50],
-    [20, 30],
-    [30, 40],
-    [50, 20],
-    [70, 30],
-    [90, 10],
-    [110, 30],
-    [130, 20],
-
-  ];
-
-  return fallback[
-    index % fallback.length
-  ];
+  return coordinates[code] ?? null;
 }
 
-/* ================================================= */
-/* INTELLIGENCE ITEM */
-/* ================================================= */
 
-function IntelligenceItem({
-  icon,
-  title,
-  text,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  text: string;
-}) {
-  return (
-    <div className="intelligence-item">
+/* ========================================================= */
+/* PRODUCTS */
+/* ========================================================= */
 
-      <div className="intelligence-icon">
-        {icon}
-      </div>
-
-      <div>
-
-        <strong>
-          {title}
-        </strong>
-
-        <p>
-          {text}
-        </p>
-
-      </div>
-
-    </div>
-  );
-}
-
-/* ================================================= */
-/* OVERVIEW */
-/* ================================================= */
-
-function Overview({
-  data,
+function ProductsPage({
   products,
-  finance,
+  loading,
+  refresh,
   startDemo,
 }: {
-  data: Dashboard | null;
   products: Product[];
-  finance: Dashboard["finance"];
+  loading: boolean;
+  refresh: () => void;
   startDemo: () => void;
 }) {
+  const [search, setSearch] =
+    useState("");
+
+  const filteredProducts =
+    useMemo(() => {
+      const query =
+        search
+          .trim()
+          .toLowerCase();
+
+      if (!query) {
+        return products;
+      }
+
+      return products.filter(
+        (product) =>
+          product.product
+            .toLowerCase()
+            .includes(query)
+      );
+    }, [products, search]);
+
+  if (
+    products.length === 0
+  ) {
+    return (
+      <section className="panel empty">
+
+        <Package size={40} />
+
+        <h2>
+          No products available
+        </h2>
+
+        <p>
+          Start the demo to load
+          Phoenix product
+          intelligence.
+        </p>
+
+        <button
+          type="button"
+          onClick={startDemo}
+          disabled={loading}
+        >
+          Start Demo Data
+        </button>
+
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={loading}
+        >
+          Refresh
+        </button>
+
+      </section>
+    );
+  }
+
   return (
-    <>
+    <div>
 
       <section className="hero-grid">
 
         <div className="hero-card">
 
           <div className="hero-icon">
-            <Brain size={28} />
+            <Package size={23} />
           </div>
 
           <div>
 
             <p className="eyebrow">
-              PHOENIX SIGNAL
+              PHOENIX PRODUCT INTELLIGENCE
             </p>
 
             <h2>
-              Decision intelligence,
-              not autopilot.
+              Understand your
+              products.
             </h2>
 
             <p>
-              Phoenix analyzes products,
-              sales, finance and market
-              signals while keeping every
-              purchase and sale under your
-              control.
+              Phoenix scores product
+              performance using
+              available growth,
+              margin and inventory
+              signals.
             </p>
 
           </div>
 
         </div>
 
-        <div className="status-card">
-
-          <span className="online-dot" />
-
-          SYSTEM ONLINE
-
-          <small>
-            Mode:{" "}
-            {data?.system?.mode ??
-              "READ ONLY"}
-          </small>
-
-        </div>
-
       </section>
 
-      <section className="cards">
-
-        <Metric
-          title="Revenue today"
-          value={money(
-            finance?.revenue?.value
-          )}
-          icon={<TrendingUp />}
-        />
-
-        <Metric
-          title="Profit today"
-          value={money(
-            finance?.profit?.value
-          )}
-          icon={<Activity />}
-        />
-
-        <Metric
-          title="Costs today"
-          value={money(
-            finance?.total_costs?.value
-          )}
-          icon={<Globe2 />}
-        />
-
-        <Metric
-          title="Orders today"
-          value={String(
-            finance?.orders?.value ??
-              "—"
-          )}
-          icon={<ShoppingCart />}
-        />
-
-      </section>
 
       <section className="panel">
 
@@ -1301,121 +1597,151 @@ function Overview({
           <div>
 
             <p className="eyebrow">
-              PRODUCT INTELLIGENCE
+              PRODUCT DATABASE
             </p>
 
             <h2>
-              What deserves your attention?
+              Products
             </h2>
 
           </div>
 
-          <span className="tag">
-            Human review only
-          </span>
+          <div className="actions">
+
+            <div
+              style={{
+                display: "flex",
+                alignItems:
+                  "center",
+                gap: "8px",
+              }}
+            >
+
+              <Search size={15} />
+
+              <input
+                value={search}
+                onChange={(event) =>
+                  setSearch(
+                    event.target
+                      .value
+                  )
+                }
+                placeholder="Search products..."
+                style={{
+                  background:
+                    "#0a0f16",
+                  border:
+                    "1px solid #273243",
+                  borderRadius:
+                    "9px",
+                  padding:
+                    "9px 11px",
+                  color:
+                    "#ffffff",
+                  outline:
+                    "none",
+                }}
+              />
+
+            </div>
+
+          </div>
 
         </div>
+
 
         <div className="table">
 
           <div className="row head">
 
-            <span>Product</span>
-            <span>Score</span>
-            <span>Trend</span>
-            <span>Margin</span>
-            <span>Inventory</span>
-            <span>Status</span>
+            <span>
+              Product
+            </span>
+
+            <span>
+              Phoenix Score
+            </span>
+
+            <span>
+              Investment
+            </span>
+
+            <span>
+              Growth
+            </span>
+
+            <span>
+              Margin
+            </span>
+
+            <span>
+              Status
+            </span>
 
           </div>
 
-          {products.length === 0 ? (
 
-            <div className="empty">
+          {filteredProducts.map(
+            (product) => (
 
-              <Package size={20} />
-
-              No product data yet.
-
-              <button
-                type="button"
-                onClick={startDemo}
+              <div
+                className="row"
+                key={
+                  product.product
+                }
               >
-                Load Demo Data
-              </button>
 
-            </div>
+                <strong>
+                  {product.product}
+                </strong>
 
-          ) : (
+                <span className="score">
+                  {score(
+                    product.phoenix_score
+                  )}
+                </span>
 
-            products
-              .slice(0, 10)
-              .map(
-                (
-                  product: Product
-                ) => (
-                  <div
-                    className="row"
-                    key={
-                      product.product
-                    }
-                  >
+                <span>
+                  {score(
+                    product.investment_score
+                  )}
+                </span>
 
-                    <strong>
-                      {
-                        product.product
-                      }
-                    </strong>
+                <span>
+                  {percent(
+                    product.growth_percent
+                  )}
+                </span>
 
-                    <span className="score">
-                      {score(
-                        product.investment_score
-                      )}
-                    </span>
+                <span>
+                  {percent(
+                    product.margin_percent
+                  )}
+                </span>
 
-                    <span>
-                      {percent(
-                        product.growth_percent
-                      )}
-                    </span>
+                <span className="status">
+                  {product.status ??
+                    "UNKNOWN"}
+                </span>
 
-                    <span>
-                      {percent(
-                        product.margin_percent
-                      )}
-                    </span>
+              </div>
 
-                    <span>
-                      {
-                        product.inventory ??
-                        "—"
-                      }
-                    </span>
-
-                    <span className="status">
-                      {
-                        product.status ??
-                        "WATCH"
-                      }
-                    </span>
-
-                  </div>
-                )
-              )
-
+            )
           )}
 
         </div>
 
       </section>
 
-    </>
+    </div>
   );
 }
 
-/* ================================================= */
+
+/* ========================================================= */
 /* SALES */
-/* ================================================= */
+/* ========================================================= */
 
 function SalesPage({
   salesData,
@@ -1473,9 +1799,11 @@ function SalesPage({
           </h2>
 
           <p>
-            No sales data is available
-            yet. Start the demo to load
-            Phoenix sales intelligence.
+            No sales data is
+            available yet. Start
+            the demo to load
+            Phoenix sales
+            intelligence.
           </p>
 
           <button
@@ -1505,8 +1833,6 @@ function SalesPage({
   return (
     <div className="sales-page">
 
-      {/* SALES HERO */}
-
       <section className="sales-hero">
 
         <div>
@@ -1521,10 +1847,12 @@ function SalesPage({
 
           <p>
             Phoenix tracks revenue,
-            orders, daily performance
-            and product sales to show
-            what is actually happening
-            inside your business.
+            orders, daily
+            performance and
+            product sales to show
+            what is actually
+            happening inside your
+            business.
           </p>
 
         </div>
@@ -1539,7 +1867,6 @@ function SalesPage({
 
       </section>
 
-      {/* KPI CARDS */}
 
       <section className="sales-cards">
 
@@ -1548,7 +1875,9 @@ function SalesPage({
           value={money(
             summary?.total_revenue
           )}
-          icon={<CircleDollarSign />}
+          icon={
+            <CircleDollarSign />
+          }
         />
 
         <SalesCard
@@ -1557,7 +1886,9 @@ function SalesPage({
             summary?.total_orders ??
               "—"
           )}
-          icon={<ShoppingCart />}
+          icon={
+            <ShoppingCart />
+          }
         />
 
         <SalesCard
@@ -1571,7 +1902,8 @@ function SalesPage({
         <SalesCard
           title="Sales Growth"
           value={
-            summary?.growth_percent != null
+            summary?.growth_percent !=
+            null
               ? `${summary.growth_percent.toFixed(
                   1
                 )}%`
@@ -1582,7 +1914,6 @@ function SalesPage({
 
       </section>
 
-      {/* PERIOD */}
 
       <section className="panel">
 
@@ -1608,6 +1939,7 @@ function SalesPage({
 
         </div>
 
+
         <div className="sales-period-info">
 
           <div>
@@ -1617,9 +1949,7 @@ function SalesPage({
             </span>
 
             <strong>
-              {
-                salesData.data_source
-              }
+              {salesData.data_source}
             </strong>
 
           </div>
@@ -1658,7 +1988,6 @@ function SalesPage({
 
       </section>
 
-      {/* DAILY SALES */}
 
       <section className="panel">
 
@@ -1675,9 +2004,11 @@ function SalesPage({
             </h2>
 
             <p className="panel-description">
-              Phoenix compares daily revenue
-              and order volume across the
-              current reporting period.
+              Phoenix compares
+              daily revenue and
+              order volume across
+              the current reporting
+              period.
             </p>
 
           </div>
@@ -1685,6 +2016,7 @@ function SalesPage({
           <BarChart3 size={22} />
 
         </div>
+
 
         <div className="sales-chart">
 
@@ -1729,8 +2061,7 @@ function SalesPage({
                   </strong>
 
                   <small>
-                    {day.orders}{" "}
-                    orders
+                    {day.orders} orders
                   </small>
 
                 </div>
@@ -1742,7 +2073,6 @@ function SalesPage({
 
       </section>
 
-      {/* PRODUCT SALES */}
 
       <section className="panel">
 
@@ -1765,6 +2095,7 @@ function SalesPage({
           </span>
 
         </div>
+
 
         <div className="table sales-table">
 
@@ -1791,6 +2122,7 @@ function SalesPage({
             </span>
 
           </div>
+
 
           {productSales.map(
             (
@@ -1880,7 +2212,6 @@ function SalesPage({
 
       </section>
 
-      {/* SALES ANALYSIS */}
 
       <section className="sales-analysis-grid">
 
@@ -1904,6 +2235,7 @@ function SalesPage({
 
           </div>
 
+
           <div className="sales-signal">
 
             <div className="sales-signal-icon">
@@ -1913,21 +2245,23 @@ function SalesPage({
             <div>
 
               <strong>
-                {summary?.growth_percent != null &&
-                summary.growth_percent > 0
+                {summary?.growth_percent !=
+                  null &&
+                summary.growth_percent >
+                  0
                   ? "Positive sales momentum"
                   : "Sales require attention"}
               </strong>
 
               <p>
-
-                {summary?.growth_percent != null &&
-                summary.growth_percent > 0
+                {summary?.growth_percent !=
+                  null &&
+                summary.growth_percent >
+                  0
                   ? `Today's revenue is ${summary.growth_percent.toFixed(
                       1
                     )}% above the previous-period average.`
                   : "Phoenix is not detecting strong positive sales momentum in the current period."}
-
               </p>
 
             </div>
@@ -1935,6 +2269,7 @@ function SalesPage({
           </div>
 
         </div>
+
 
         <div className="panel">
 
@@ -1955,6 +2290,7 @@ function SalesPage({
             <Package size={22} />
 
           </div>
+
 
           {bestProduct ? (
 
@@ -1991,7 +2327,8 @@ function SalesPage({
           ) : (
 
             <div className="empty">
-              No product sales available.
+              No product sales
+              available.
             </div>
 
           )}
@@ -2000,16 +2337,19 @@ function SalesPage({
 
       </section>
 
+
       <div className="sales-disclaimer">
 
         <ShieldCheck size={17} />
 
         <span>
-          Phoenix is currently operating
-          in READ ONLY mode. Sales data is
-          analyzed for decision support.
-          Phoenix does not place orders or
-          make sales automatically.
+          Phoenix is currently
+          operating in READ ONLY
+          mode. Sales data is
+          analyzed for decision
+          support. Phoenix does
+          not place orders or make
+          sales automatically.
         </span>
 
       </div>
@@ -2018,9 +2358,10 @@ function SalesPage({
   );
 }
 
-/* ================================================= */
+
+/* ========================================================= */
 /* SALES CARD */
-/* ================================================= */
+/* ========================================================= */
 
 function SalesCard({
   title,
@@ -2050,19 +2391,61 @@ function SalesCard({
   );
 }
 
-/* ================================================= */
+
+/* ========================================================= */
 /* FINANCE */
-/* ================================================= */
+/* ========================================================= */
 
 function FinancePage({
-  data,
   finance,
+  loading,
+  refresh,
+  startDemo,
 }: {
-  data: Dashboard | null;
   finance: Dashboard["finance"];
+  loading: boolean;
+  refresh: () => void;
+  startDemo: () => void;
 }) {
-  const quality =
-    finance?.data_quality;
+  if (!finance) {
+    return (
+      <section className="panel empty">
+
+        <Wallet size={40} />
+
+        <h2>
+          No finance data
+        </h2>
+
+        <p>
+          Start the demo to load
+          Phoenix financial
+          intelligence.
+        </p>
+
+        <button
+          type="button"
+          onClick={startDemo}
+          disabled={loading}
+        >
+          Start Demo Data
+        </button>
+
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={loading}
+        >
+          Refresh
+        </button>
+
+      </section>
+    );
+  }
+
+  const known =
+    finance.data_quality?.state ===
+    "KNOWN";
 
   return (
     <div className="finance-page">
@@ -2080,16 +2463,17 @@ function FinancePage({
           </h2>
 
           <p>
-            Phoenix monitors your business
-            finances and clearly separates
-            known data from missing data.
+            Phoenix monitors revenue,
+            costs, profit and margin
+            to provide a clear
+            financial overview.
           </p>
 
         </div>
 
         <div className="finance-mode">
 
-          <Wallet size={22} />
+          <ShieldCheck size={18} />
 
           READ ONLY
 
@@ -2097,285 +2481,57 @@ function FinancePage({
 
       </section>
 
+
       <section className="finance-cards">
 
         <FinanceCard
           title="Revenue"
           value={money(
-            finance?.revenue?.value
+            finance.revenue?.value
           )}
-          icon={<TrendingUp />}
           state={
-            finance?.revenue?.state
+            finance.revenue?.state
+          }
+          icon={
+            <CircleDollarSign />
           }
         />
 
         <FinanceCard
-          title="Product Costs"
+          title="Product Cost"
           value={money(
-            finance?.product_cost?.value
+            finance.product_cost?.value
           )}
+          state={
+            finance.product_cost?.state
+          }
           icon={<Package />}
-          state={
-            finance?.product_cost?.state
-          }
-        />
-
-        <FinanceCard
-          title="Marketing Spend"
-          value={money(
-            finance?.marketing_spend?.value
-          )}
-          icon={<Activity />}
-          state={
-            finance?.marketing_spend?.state
-          }
-        />
-
-        <FinanceCard
-          title="Other Costs"
-          value={money(
-            finance?.other_costs?.value
-          )}
-          icon={<Receipt />}
-          state={
-            finance?.other_costs?.state
-          }
         />
 
         <FinanceCard
           title="Total Costs"
           value={money(
-            finance?.total_costs?.value
+            finance.total_costs?.value
           )}
-          icon={<CircleDollarSign />}
           state={
-            finance?.total_costs?.state
+            finance.total_costs?.state
           }
+          icon={<Receipt />}
         />
 
         <FinanceCard
           title="Profit"
           value={money(
-            finance?.profit?.value
+            finance.profit?.value
           )}
+          state={
+            finance.profit?.state
+          }
           icon={<TrendingUp />}
-          state={
-            finance?.profit?.state
-          }
-        />
-
-        <FinanceCard
-          title="Profit Margin"
-          value={
-            finance?.profit_margin
-              ?.value != null
-              ? `${finance.profit_margin.value.toFixed(
-                  1
-                )}%`
-              : "—"
-          }
-          icon={<Activity />}
-          state={
-            finance?.profit_margin?.state
-          }
-        />
-
-        <FinanceCard
-          title="Orders"
-          value={String(
-            finance?.orders?.value ??
-              "—"
-          )}
-          icon={<ShoppingCart />}
-          state={
-            finance?.orders?.state
-          }
         />
 
       </section>
 
-      <section className="lower">
-
-        <div className="panel">
-
-          <div className="panel-head">
-
-            <div>
-
-              <p className="eyebrow">
-                DATA QUALITY
-              </p>
-
-              <h2>
-                Finance data status
-              </h2>
-
-            </div>
-
-            <span
-              className={
-                quality?.state ===
-                "KNOWN"
-                  ? "quality good"
-                  : "quality warning"
-              }
-            >
-              {quality?.state ??
-                "UNKNOWN"}
-            </span>
-
-          </div>
-
-          {quality?.missing?.length ? (
-
-            <div className="missing-data">
-
-              <strong>
-                Phoenix needs more data
-              </strong>
-
-              <p>
-                These values are currently
-                unavailable:
-              </p>
-
-              <ul>
-
-                {quality.missing.map(
-                  (item: string) => (
-                    <li key={item}>
-                      {item}
-                    </li>
-                  )
-                )}
-
-              </ul>
-
-            </div>
-
-          ) : (
-
-            <div className="complete-data">
-
-              <CheckCircle2 size={20} />
-
-              <div>
-
-                <strong>
-                  Finance data complete
-                </strong>
-
-                <p>
-                  Phoenix has all required
-                  financial information.
-                </p>
-
-              </div>
-
-            </div>
-
-          )}
-
-        </div>
-
-        <div className="panel">
-
-          <div className="panel-head">
-
-            <div>
-
-              <p className="eyebrow">
-                PHOENIX ANALYSIS
-              </p>
-
-              <h2>
-                Current financial
-                situation
-              </h2>
-
-            </div>
-
-          </div>
-
-          <div className="finance-analysis">
-
-            <div>
-
-              <span>
-                Revenue
-              </span>
-
-              <strong>
-                {money(
-                  finance?.revenue?.value
-                )}
-              </strong>
-
-            </div>
-
-            <div>
-
-              <span>
-                Marketing
-              </span>
-
-              <strong>
-                {money(
-                  finance?.marketing_spend
-                    ?.value
-                )}
-              </strong>
-
-            </div>
-
-            <div>
-
-              <span>
-                Other costs
-              </span>
-
-              <strong>
-                {money(
-                  finance?.other_costs
-                    ?.value
-                )}
-              </strong>
-
-            </div>
-
-            <div>
-
-              <span>
-                Profit
-              </span>
-
-              <strong>
-                {money(
-                  finance?.profit?.value
-                )}
-              </strong>
-
-            </div>
-
-          </div>
-
-          <div className="finance-notice">
-
-            <ShieldCheck size={18} />
-
-            <span>
-              Phoenix never invents missing
-              financial data. Unknown values
-              stay unknown until real data is
-              connected.
-            </span>
-
-          </div>
-
-        </div>
-
-      </section>
 
       <section className="panel">
 
@@ -2384,27 +2540,44 @@ function FinancePage({
           <div>
 
             <p className="eyebrow">
-              REPORTING PERIOD
+              FINANCIAL PERIOD
             </p>
 
             <h2>
-              Current period
+              {finance.period?.start ??
+                "—"}
+              {" → "}
+              {finance.period?.end ??
+                "—"}
             </h2>
 
           </div>
 
+          <span
+            className={`quality ${
+              known
+                ? "good"
+                : "warning"
+            }`}
+          >
+            {known
+              ? "DATA COMPLETE"
+              : "DATA INCOMPLETE"}
+          </span>
+
         </div>
+
 
         <div className="period">
 
           <div>
 
             <span>
-              Start
+              Orders
             </span>
 
             <strong>
-              {finance?.period?.start ??
+              {finance.orders?.value ??
                 "—"}
             </strong>
 
@@ -2413,12 +2586,14 @@ function FinancePage({
           <div>
 
             <span>
-              End
+              Marketing Spend
             </span>
 
             <strong>
-              {finance?.period?.end ??
-                "—"}
+              {money(
+                finance.marketing_spend
+                  ?.value
+              )}
             </strong>
 
           </div>
@@ -2426,12 +2601,14 @@ function FinancePage({
           <div>
 
             <span>
-              System
+              Profit Margin
             </span>
 
             <strong>
-              {data?.system?.name ??
-                "Phoenix AI"}
+              {percent(
+                finance.profit_margin
+                  ?.value
+              )}
             </strong>
 
           </div>
@@ -2440,156 +2617,78 @@ function FinancePage({
 
       </section>
 
+
+      {!known && (
+        <section className="missing-data">
+
+          <strong>
+            Some financial data is
+            missing.
+          </strong>
+
+          <p>
+            Phoenix can continue to
+            analyze the available
+            data, but some financial
+            conclusions may be
+            limited.
+          </p>
+
+          {finance.data_quality
+            ?.missing && (
+            <ul>
+              {finance.data_quality.missing.map(
+                (item) => (
+                  <li key={item}>
+                    {item}
+                  </li>
+                )
+              )}
+            </ul>
+          )}
+
+        </section>
+      )}
+
+
+      {known && (
+        <section className="complete-data">
+
+          <strong>
+            Financial dataset complete.
+          </strong>
+
+          <p>
+            Phoenix has sufficient
+            financial information
+            for the current analysis.
+          </p>
+
+        </section>
+      )}
+
     </div>
   );
 }
 
-/* ================================================= */
-/* PRODUCTS */
-/* ================================================= */
 
-function ProductsPage({
-  products,
-}: {
-  products: Product[];
-}) {
-  return (
-    <section className="panel">
-
-      <div className="panel-head">
-
-        <div>
-
-          <p className="eyebrow">
-            PRODUCT INTELLIGENCE
-          </p>
-
-          <h2>
-            All Products
-          </h2>
-
-        </div>
-
-        <span className="tag">
-          READ ONLY
-        </span>
-
-      </div>
-
-      <div className="table">
-
-        <div className="row head">
-
-          <span>
-            Product
-          </span>
-
-          <span>
-            Phoenix Score
-          </span>
-
-          <span>
-            Investment
-          </span>
-
-          <span>
-            Growth
-          </span>
-
-          <span>
-            Margin
-          </span>
-
-          <span>
-            Status
-          </span>
-
-        </div>
-
-        {products.length === 0 ? (
-
-          <div className="empty">
-            No product data available.
-          </div>
-
-        ) : (
-
-          products.map(
-            (
-              product: Product
-            ) => (
-              <div
-                className="row"
-                key={
-                  product.product
-                }
-              >
-
-                <strong>
-                  {
-                    product.product
-                  }
-                </strong>
-
-                <span>
-                  {score(
-                    product.phoenix_score
-                  )}
-                </span>
-
-                <span>
-                  {score(
-                    product.investment_score
-                  )}
-                </span>
-
-                <span>
-                  {percent(
-                    product.growth_percent
-                  )}
-                </span>
-
-                <span>
-                  {percent(
-                    product.margin_percent
-                  )}
-                </span>
-
-                <span className="status">
-                  {
-                    product.status ??
-                    "WATCH"
-                  }
-                </span>
-
-              </div>
-            )
-          )
-
-        )}
-
-      </div>
-
-    </section>
-  );
-}
-
-/* ================================================= */
+/* ========================================================= */
 /* FINANCE CARD */
-/* ================================================= */
+/* ========================================================= */
 
 function FinanceCard({
   title,
   value,
-  icon,
   state,
+  icon,
 }: {
   title: string;
   value: string;
-  icon: React.ReactNode;
-  state?:
+  state:
     | "KNOWN"
-    | "UNKNOWN";
+    | "UNKNOWN"
+    | undefined;
+  icon: React.ReactNode;
 }) {
   return (
     <div className="finance-card">
@@ -2613,55 +2712,1042 @@ function FinanceCard({
             : "unknown"
         }
       >
-        {state ??
-          "UNKNOWN"}
+        {state === "KNOWN"
+          ? "DATA AVAILABLE"
+          : "DATA UNKNOWN"}
       </small>
 
     </div>
   );
 }
 
-/* ================================================= */
-/* METRIC */
-/* ================================================= */
 
-function Metric({
-  title,
-  value,
-  icon,
+/* ========================================================= */
+/* REPORTS */
+/* ========================================================= */
+
+function ReportsPage({
+  data,
+  loading,
+  refresh,
+  startDemo,
 }: {
-  title: string;
-  value: string;
-  icon: React.ReactNode;
+  data: Dashboard | null;
+  loading: boolean;
+  refresh: () => void;
+  startDemo: () => void;
 }) {
-  return (
-    <div className="metric">
+  const report =
+    data?.daily_report;
 
-      <div className="metric-icon">
-        {icon}
+  const finance =
+    data?.finance;
+
+  const products =
+    data?.products ?? [];
+
+  const recommendations =
+    data?.recommendations ?? [];
+
+  const market =
+    data?.market_intelligence;
+
+  if (!data || !report) {
+    return (
+      <div className="reports-page">
+
+        <section className="panel reports-empty">
+
+          <div className="reports-empty-icon">
+            <Receipt size={38} />
+          </div>
+
+          <p className="eyebrow">
+            PHOENIX REPORTS
+          </p>
+
+          <h2>
+            Business Reports
+          </h2>
+
+          <p>
+            Phoenix has no report
+            data available yet.
+            Start the demo to
+            generate your first
+            business intelligence
+            report.
+          </p>
+
+          <div className="reports-empty-actions">
+
+            <button
+              type="button"
+              onClick={startDemo}
+              disabled={loading}
+            >
+              {loading
+                ? "Generating..."
+                : "Generate Demo Report"}
+            </button>
+
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={loading}
+            >
+              Refresh
+            </button>
+
+          </div>
+
+        </section>
+
       </div>
+    );
+  }
 
-      <p>
-        {title}
-      </p>
 
-      <h2>
-        {value}
-      </h2>
+  const knownFinance =
+    finance?.data_quality?.state ===
+    "KNOWN";
+
+  const profit =
+    finance?.profit?.value ?? null;
+
+  const revenue =
+    finance?.revenue?.value ?? null;
+
+  const margin =
+    finance?.profit_margin?.value ??
+    null;
+
+  const totalCosts =
+    finance?.total_costs?.value ??
+    null;
+
+
+  const bestProduct =
+    products.length > 0
+      ? [...products].sort(
+          (a, b) =>
+            (b.phoenix_score ?? 0) -
+            (a.phoenix_score ?? 0)
+        )[0]
+      : null;
+
+
+  const strongestProduct =
+    products.length > 0
+      ? [...products].sort(
+          (a, b) =>
+            (b.growth_percent ?? 0) -
+            (a.growth_percent ?? 0)
+        )[0]
+      : null;
+
+
+  const strongestMarket =
+    market?.countries?.length
+      ? [...market.countries].sort(
+          (a, b) =>
+            b.opportunity_score -
+            a.opportunity_score
+        )[0]
+      : null;
+
+
+  const highPriorityRecommendations =
+    recommendations.filter(
+      (item) =>
+        item.level?.toLowerCase() ===
+        "high"
+    );
+
+
+  return (
+    <div className="reports-page">
+
+      {/* ================================================= */}
+      {/* REPORT HERO */}
+      {/* ================================================= */}
+
+      <section className="reports-hero">
+
+        <div className="reports-hero-content">
+
+          <div className="reports-hero-icon">
+            <Receipt size={28} />
+          </div>
+
+          <div>
+
+            <p className="eyebrow">
+              PHOENIX BUSINESS REPORT
+            </p>
+
+            <h2>
+              Daily Intelligence
+              Report
+            </h2>
+
+            <p>
+              Phoenix transforms
+              your business data
+              into a clear
+              operational overview
+              — so you can
+              understand what is
+              happening and decide
+              what to do next.
+            </p>
+
+          </div>
+
+        </div>
+
+
+        <div className="reports-hero-actions">
+
+          <div className="reports-readonly">
+
+            <ShieldCheck size={18} />
+
+            READ ONLY
+
+          </div>
+
+
+          <button
+            type="button"
+            className="reports-refresh"
+            onClick={refresh}
+            disabled={loading}
+          >
+
+            <RefreshCw
+              size={16}
+              className={
+                loading
+                  ? "reports-spin"
+                  : ""
+              }
+            />
+
+            {loading
+              ? "Updating..."
+              : "Update Report"}
+
+          </button>
+
+        </div>
+
+      </section>
+
+
+      {/* ================================================= */}
+      {/* REPORT META */}
+      {/* ================================================= */}
+
+      <section className="reports-meta">
+
+        <div className="reports-meta-item">
+
+          <span>
+            REPORT DATE
+          </span>
+
+          <strong>
+            {report.date || "—"}
+          </strong>
+
+        </div>
+
+
+        <div className="reports-meta-item">
+
+          <span>
+            DATA MODE
+          </span>
+
+          <strong>
+            {report.mode ||
+              "READ_ONLY"}
+          </strong>
+
+        </div>
+
+
+        <div className="reports-meta-item">
+
+          <span>
+            DATA SOURCE
+          </span>
+
+          <strong>
+            {market?.data_source ||
+              "Phoenix Analytics"}
+          </strong>
+
+        </div>
+
+
+        <div className="reports-meta-item">
+
+          <span>
+            REPORT STATUS
+          </span>
+
+          <strong className="report-status-online">
+
+            <span />
+
+            READY
+
+          </strong>
+
+        </div>
+
+      </section>
+
+
+      {/* ================================================= */}
+      {/* EXECUTIVE SUMMARY */}
+      {/* ================================================= */}
+
+      <section className="panel reports-summary">
+
+        <div className="panel-head">
+
+          <div>
+
+            <p className="eyebrow">
+              EXECUTIVE SUMMARY
+            </p>
+
+            <h2>
+              Business at a glance
+            </h2>
+
+            <p className="panel-description">
+              The most important
+              financial, product and
+              market signals detected
+              by Phoenix.
+            </p>
+
+          </div>
+
+          <Brain size={22} />
+
+        </div>
+
+
+        <div className="reports-kpi-grid">
+
+          <div className="report-kpi">
+
+            <div className="report-kpi-icon">
+              <CircleDollarSign
+                size={19}
+              />
+            </div>
+
+            <span>
+              REVENUE
+            </span>
+
+            <strong>
+              {money(revenue)}
+            </strong>
+
+            <small>
+              {finance?.revenue
+                ?.state ===
+              "KNOWN"
+                ? "Data available"
+                : "Data unavailable"}
+            </small>
+
+          </div>
+
+
+          <div className="report-kpi">
+
+            <div className="report-kpi-icon">
+              <TrendingUp
+                size={19}
+              />
+            </div>
+
+            <span>
+              PROFIT
+            </span>
+
+            <strong>
+              {money(profit)}
+            </strong>
+
+            <small
+              className={
+                profit != null &&
+                profit >= 0
+                  ? "positive"
+                  : "negative"
+              }
+            >
+              {profit != null
+                ? profit >= 0
+                  ? "Positive"
+                  : "Negative"
+                : "Unknown"}
+            </small>
+
+          </div>
+
+
+          <div className="report-kpi">
+
+            <div className="report-kpi-icon">
+              <Target size={19} />
+            </div>
+
+            <span>
+              PROFIT MARGIN
+            </span>
+
+            <strong>
+              {percent(margin)}
+            </strong>
+
+            <small>
+              Current period
+            </small>
+
+          </div>
+
+
+          <div className="report-kpi">
+
+            <div className="report-kpi-icon">
+              <Receipt size={19} />
+            </div>
+
+            <span>
+              TOTAL COSTS
+            </span>
+
+            <strong>
+              {money(totalCosts)}
+            </strong>
+
+            <small>
+              Current period
+            </small>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      {/* ================================================= */}
+      {/* AI REPORT */}
+      {/* ================================================= */}
+
+      <section className="panel phoenix-report">
+
+        <div className="panel-head">
+
+          <div>
+
+            <p className="eyebrow">
+              PHOENIX AI ANALYSIS
+            </p>
+
+            <h2>
+              What Phoenix sees
+            </h2>
+
+          </div>
+
+          <div className="phoenix-report-badge">
+
+            <Brain size={15} />
+
+            AI INSIGHT
+
+          </div>
+
+        </div>
+
+
+        <div className="phoenix-report-body">
+
+          <div className="phoenix-report-mark">
+            <Zap size={22} />
+          </div>
+
+          <div>
+
+            <p>
+              {report.report ||
+                "Phoenix has analyzed the available business data and generated the current daily report."}
+            </p>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      {/* ================================================= */}
+      {/* PERFORMANCE OVERVIEW */}
+      {/* ================================================= */}
+
+      <section className="reports-two-column">
+
+        <div className="panel">
+
+          <div className="panel-head">
+
+            <div>
+
+              <p className="eyebrow">
+                PRODUCT INTELLIGENCE
+              </p>
+
+              <h2>
+                Product performance
+              </h2>
+
+            </div>
+
+            <Package size={22} />
+
+          </div>
+
+
+          <div className="report-insight-list">
+
+            <div className="report-insight">
+
+              <div className="report-insight-icon">
+                <Target size={17} />
+              </div>
+
+              <div>
+
+                <span>
+                  TOP PHOENIX SCORE
+                </span>
+
+                <strong>
+                  {bestProduct
+                    ? bestProduct.product
+                    : "—"}
+                </strong>
+
+                <small>
+                  {bestProduct
+                    ? `Phoenix Score ${score(
+                        bestProduct.phoenix_score
+                      )}`
+                    : "No product data"}
+                </small>
+
+              </div>
+
+            </div>
+
+
+            <div className="report-insight">
+
+              <div className="report-insight-icon">
+                <TrendingUp size={17} />
+              </div>
+
+              <div>
+
+                <span>
+                  STRONGEST GROWTH
+                </span>
+
+                <strong>
+                  {strongestProduct
+                    ? strongestProduct.product
+                    : "—"}
+                </strong>
+
+                <small>
+                  {strongestProduct
+                    ?.growth_percent !=
+                  null
+                    ? `${strongestProduct.growth_percent.toFixed(
+                        1
+                      )}% growth`
+                    : "Growth data unavailable"}
+                </small>
+
+              </div>
+
+            </div>
+
+
+            <div className="report-insight">
+
+              <div className="report-insight-icon">
+                <Package size={17} />
+              </div>
+
+              <div>
+
+                <span>
+                  PRODUCTS ANALYZED
+                </span>
+
+                <strong>
+                  {products.length}
+                </strong>
+
+                <small>
+                  Current Phoenix
+                  product dataset
+                </small>
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <div className="panel">
+
+          <div className="panel-head">
+
+            <div>
+
+              <p className="eyebrow">
+                MARKET INTELLIGENCE
+              </p>
+
+              <h2>
+                Market opportunity
+              </h2>
+
+            </div>
+
+            <Globe2 size={22} />
+
+          </div>
+
+
+          <div className="report-market-highlight">
+
+            <div className="report-market-icon">
+              <MapPin size={21} />
+            </div>
+
+            <div>
+
+              <span>
+                STRONGEST OPPORTUNITY
+              </span>
+
+              <strong>
+                {strongestMarket
+                  ? strongestMarket.country
+                  : "—"}
+              </strong>
+
+              <p>
+                {strongestMarket
+                  ? `${strongestMarket.opportunity_score.toFixed(
+                      1
+                    )} opportunity score`
+                  : "No market data available"}
+              </p>
+
+            </div>
+
+          </div>
+
+
+          <div className="report-market-stats">
+
+            <div>
+
+              <span>
+                MARKETS
+              </span>
+
+              <strong>
+                {market?.count ?? 0}
+              </strong>
+
+            </div>
+
+
+            <div>
+
+              <span>
+                TOP DEMAND
+              </span>
+
+              <strong>
+                {strongestMarket?.demand ||
+                  "—"}
+              </strong>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      {/* ================================================= */}
+      {/* FINANCE STATUS */}
+      {/* ================================================= */}
+
+      <section className="panel reports-finance-status">
+
+        <div className="panel-head">
+
+          <div>
+
+            <p className="eyebrow">
+              FINANCIAL DATA QUALITY
+            </p>
+
+            <h2>
+              Finance reliability
+            </h2>
+
+          </div>
+
+
+          {knownFinance ? (
+
+            <span className="report-quality good">
+
+              <CheckCircle2 size={14} />
+
+              DATA COMPLETE
+
+            </span>
+
+          ) : (
+
+            <span className="report-quality warning">
+
+              <AlertTriangle size={14} />
+
+              DATA INCOMPLETE
+
+            </span>
+
+          )}
+
+        </div>
+
+
+        {knownFinance ? (
+
+          <div className="report-quality-box complete">
+
+            <CheckCircle2 size={20} />
+
+            <div>
+
+              <strong>
+                Financial data is
+                available
+              </strong>
+
+              <p>
+                Phoenix has
+                sufficient financial
+                information to
+                calculate the current
+                revenue, cost, profit
+                and margin indicators.
+              </p>
+
+            </div>
+
+          </div>
+
+        ) : (
+
+          <div className="report-quality-box incomplete">
+
+            <AlertTriangle size={20} />
+
+            <div>
+
+              <strong>
+                Some financial
+                information is missing
+              </strong>
+
+              <p>
+                Phoenix can still
+                generate a report,
+                but financial
+                conclusions may be
+                limited until the
+                missing data is
+                connected.
+              </p>
+
+
+              {finance?.data_quality
+                ?.missing &&
+                finance.data_quality
+                  .missing.length >
+                  0 && (
+
+                <div className="report-missing-list">
+
+                  {finance.data_quality.missing.map(
+                    (item) => (
+                      <span key={item}>
+                        {item}
+                      </span>
+                    )
+                  )}
+
+                </div>
+
+              )}
+
+            </div>
+
+          </div>
+
+        )}
+
+      </section>
+
+
+      {/* ================================================= */}
+      {/* RECOMMENDATIONS */}
+      {/* ================================================= */}
+
+      <section className="panel reports-recommendations">
+
+        <div className="panel-head">
+
+          <div>
+
+            <p className="eyebrow">
+              PHOENIX RECOMMENDATIONS
+            </p>
+
+            <h2>
+              Recommended actions
+            </h2>
+
+            <p className="panel-description">
+              Phoenix highlights the
+              decisions that deserve
+              your attention. No
+              action is executed
+              automatically.
+            </p>
+
+          </div>
+
+          <Target size={22} />
+
+        </div>
+
+
+        {recommendations.length >
+        0 ? (
+
+          <div className="report-recommendation-list">
+
+            {recommendations.map(
+              (
+                recommendation,
+                index
+              ) => {
+
+                const level =
+                  recommendation.level
+                    ?.toLowerCase() ||
+                  "medium";
+
+                return (
+                  <div
+                    className="report-recommendation"
+                    key={`${recommendation.title}-${index}`}
+                  >
+
+                    <div
+                      className={`report-recommendation-dot ${level}`}
+                    />
+
+                    <div className="report-recommendation-content">
+
+                      <div className="report-recommendation-top">
+
+                        <strong>
+                          {
+                            recommendation.title
+                          }
+                        </strong>
+
+                        <span>
+                          {level.toUpperCase()}
+                        </span>
+
+                      </div>
+
+                      <p>
+                        {
+                          recommendation.body
+                        }
+                      </p>
+
+                    </div>
+
+                    <ArrowUpRight
+                      size={17}
+                      className="report-recommendation-arrow"
+                    />
+
+                  </div>
+                );
+              }
+            )}
+
+          </div>
+
+        ) : (
+
+          <div className="reports-no-recommendations">
+
+            <CheckCircle2 size={22} />
+
+            <div>
+
+              <strong>
+                No critical
+                recommendations
+              </strong>
+
+              <p>
+                Phoenix currently has
+                no major
+                recommendations
+                requiring immediate
+                attention.
+              </p>
+
+            </div>
+
+          </div>
+
+        )}
+
+      </section>
+
+
+      {/* ================================================= */}
+      {/* PRIORITY SIGNAL */}
+      {/* ================================================= */}
+
+      <section className="reports-priority">
+
+        <div className="reports-priority-icon">
+          <Activity size={21} />
+        </div>
+
+        <div className="reports-priority-content">
+
+          <span>
+            CURRENT PRIORITY
+          </span>
+
+          <strong>
+            {highPriorityRecommendations.length >
+            0
+              ? "High-priority business signals detected"
+              : "Monitor business performance"}
+          </strong>
+
+          <p>
+            {highPriorityRecommendations.length >
+            0
+              ? `${highPriorityRecommendations.length} high-priority recommendation${
+                  highPriorityRecommendations.length ===
+                  1
+                    ? ""
+                    : "s"
+                } require your attention.`
+              : "Phoenix recommends continuing to monitor revenue, product performance and market opportunities."}
+          </p>
+
+        </div>
+
+
+        <div className="reports-priority-status">
+
+          <span />
+
+          HUMAN DECISION REQUIRED
+
+        </div>
+
+      </section>
+
+
+      {/* ================================================= */}
+      {/* READ ONLY NOTICE */}
+      {/* ================================================= */}
+
+      <div className="reports-disclaimer">
+
+        <ShieldCheck size={17} />
+
+        <span>
+          Phoenix is currently
+          operating in READ ONLY
+          mode. This report provides
+          analysis and decision
+          support only. Phoenix does
+          not place orders, purchase
+          products, change prices or
+          execute business actions
+          automatically.
+        </span>
+
+      </div>
 
     </div>
   );
 }
 
-/* ================================================= */
+
+/* ========================================================= */
 /* COMING SOON */
-/* ================================================= */
+/* ========================================================= */
 
 function ComingSoon({
-  page,
+  title,
   icon,
 }: {
-  page: Page;
+  title: string;
   icon: React.ReactNode;
 }) {
   return (
@@ -2672,23 +3758,25 @@ function ComingSoon({
       </div>
 
       <p className="eyebrow">
-        PHOENIX MODULE
+        PHOENIX AI
       </p>
 
       <h2>
-        {page}
+        {title}
       </h2>
 
       <p>
-        This Phoenix intelligence module
-        is prepared for the next development
-        phase.
+        This Phoenix module is
+        currently under active
+        development.
       </p>
 
       <span>
-        Coming in the next version.
+        Coming soon
       </span>
 
     </section>
   );
 }
+
+export default App;
