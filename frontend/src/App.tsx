@@ -1,4 +1,3 @@
-```tsx
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -3603,4 +3602,3 @@ function ComingSoon({
 }
 
 export default App;
-```
