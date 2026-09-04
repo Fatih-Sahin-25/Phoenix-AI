@@ -1,6 +1,8 @@
 from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
+from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
@@ -9,14 +11,35 @@ from backend.finance_engine import calculate_finances
 from backend.product_engine import calculate_product_scores
 from backend.reports import generate_daily_report
 from backend.strategies import strategy_store
+from backend.models import User
+from backend.auth import (
+    create_access_token,
+    get_current_user,
+    hash_password,
+    require_admin,
+    require_super_admin,
+    verify_password,
+)
 
 
 router = APIRouter()
 
 
 # =========================================================
+# AUTH SCHEMAS
+# =========================================================
+
+
+class RegisterRequest(BaseModel):
+    name: str
+    email: EmailStr
+    password: str
+
+
+# =========================================================
 # HEALTH
 # =========================================================
+
 
 @router.get("/health")
 def health():
@@ -29,8 +52,230 @@ def health():
 
 
 # =========================================================
+# AUTHENTICATION
+# =========================================================
+
+
+@router.post("/auth/register")
+def register(
+    request: RegisterRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Register a normal Phoenix user.
+
+    New users start with:
+    role = user
+    plan = Starter
+    autonomy_level = 0
+    """
+
+    email = request.email.lower().strip()
+
+    if len(request.password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must contain at least 8 characters.",
+        )
+
+    existing_user = (
+        db.query(User)
+        .filter(User.email == email)
+        .first()
+    )
+
+    if existing_user is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        )
+
+    user = User(
+        name=request.name.strip(),
+        email=email,
+        password_hash=hash_password(
+            request.password
+        ),
+        role="user",
+        plan="Starter",
+        is_active=True,
+        autonomy_level=0,
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "success": True,
+        "message": "Account created successfully.",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "role": user.role,
+            "plan": user.plan,
+        },
+    }
+
+
+# =========================================================
+# LOGIN
+# =========================================================
+
+
+@router.post("/auth/login")
+def login(
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+):
+    """
+    Authenticate a user and return a JWT access token.
+
+    OAuth2PasswordRequestForm uses:
+    username = email
+    password = password
+    """
+
+    email = form_data.username.lower().strip()
+
+    user = (
+        db.query(User)
+        .filter(User.email == email)
+        .first()
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password.",
+            headers={
+                "WWW-Authenticate": "Bearer"
+            },
+        )
+
+    if not verify_password(
+        form_data.password,
+        user.password_hash,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password.",
+            headers={
+                "WWW-Authenticate": "Bearer"
+            },
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account is inactive.",
+        )
+
+    access_token = create_access_token(
+        user.id
+    )
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "role": user.role,
+            "plan": user.plan,
+        },
+    }
+
+
+# =========================================================
+# CURRENT USER
+# =========================================================
+
+
+@router.get("/auth/me")
+def get_me(
+    current_user: User = Depends(
+        get_current_user
+    ),
+):
+    """
+    Return the currently authenticated user.
+    """
+
+    return {
+        "authenticated": True,
+        "user": {
+            "id": current_user.id,
+            "name": current_user.name,
+            "email": current_user.email,
+            "role": current_user.role,
+            "plan": current_user.plan,
+            "is_active": current_user.is_active,
+            "autonomy_level": current_user.autonomy_level,
+        },
+    }
+
+
+# =========================================================
+# ADMIN TEST
+# =========================================================
+
+
+@router.get("/auth/admin")
+def admin_test(
+    current_user: User = Depends(
+        require_admin
+    ),
+):
+    """
+    Test endpoint for admin and super_admin users.
+    """
+
+    return {
+        "success": True,
+        "message": "Admin access granted.",
+        "user": {
+            "id": current_user.id,
+            "name": current_user.name,
+            "email": current_user.email,
+            "role": current_user.role,
+        },
+    }
+
+
+# =========================================================
+# SUPER ADMIN TEST
+# =========================================================
+
+
+@router.get("/auth/super-admin")
+def super_admin_test(
+    current_user: User = Depends(
+        require_super_admin
+    ),
+):
+    """
+    Test endpoint for super_admin only.
+    """
+
+    return {
+        "success": True,
+        "message": "Super Admin access granted.",
+        "user": {
+            "id": current_user.id,
+            "name": current_user.name,
+            "email": current_user.email,
+            "role": current_user.role,
+        },
+    }
+
+
+# =========================================================
 # DEMO
 # =========================================================
+
 
 @router.post("/demo/seed")
 def seed_demo(
@@ -49,6 +294,7 @@ def seed_demo(
 # PRODUCTS
 # =========================================================
 
+
 @router.get("/products")
 def products(
     db: Session = Depends(get_db),
@@ -65,6 +311,7 @@ def products(
 # =========================================================
 # FINANCE
 # =========================================================
+
 
 @router.get("/finance")
 def finance(
@@ -86,6 +333,7 @@ def finance(
 # DAILY REPORT
 # =========================================================
 
+
 @router.get("/report/daily")
 def daily_report(
     db: Session = Depends(get_db),
@@ -96,6 +344,7 @@ def daily_report(
 # =========================================================
 # SALES
 # =========================================================
+
 
 @router.get("/sales")
 def sales(
@@ -109,7 +358,11 @@ def sales(
     Phoenix only observes and analyzes sales.
     """
 
-    from backend.models import Order, ProductSnapshot, Product
+    from backend.models import (
+        Order,
+        ProductSnapshot,
+        Product,
+    )
 
     today = date.today()
 
@@ -118,7 +371,8 @@ def sales(
     orders = (
         db.query(Order)
         .filter(
-            Order.created_at >= datetime.combine(
+            Order.created_at
+            >= datetime.combine(
                 start_date,
                 datetime.min.time(),
             )
@@ -297,6 +551,7 @@ def sales(
 # STRATEGIES
 # =========================================================
 
+
 @router.get("/strategies")
 def strategies(
     db: Session = Depends(get_db),
@@ -442,6 +697,7 @@ def strategies(
 # =========================================================
 # MARKET INTELLIGENCE
 # =========================================================
+
 
 @router.get("/market-intelligence")
 def market_intelligence(
@@ -643,6 +899,7 @@ def market_intelligence(
 # =========================================================
 # DASHBOARD
 # =========================================================
+
 
 @router.get("/dashboard")
 def dashboard(
