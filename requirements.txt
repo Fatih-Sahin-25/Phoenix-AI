@@ -10,3 +10,5 @@ python-dotenv
 python-jose[cryptography]
 passlib
 argon2-cffi
+python-multipart
+email-validator
