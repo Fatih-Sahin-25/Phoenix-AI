@@ -11,13 +11,7 @@ from backend.database import get_db
 from backend.models import User
 
 
-# =========================================================
-# AUTH CONFIG
-# =========================================================
-
 ALGORITHM = "HS256"
-
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
 
 
 # =========================================================
@@ -45,7 +39,7 @@ def verify_password(
 
 
 # =========================================================
-# JWT
+# JWT AUTHENTICATION
 # =========================================================
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -53,14 +47,12 @@ oauth2_scheme = OAuth2PasswordBearer(
 )
 
 
-def create_access_token(
-    user_id: int,
-) -> str:
-
-    expire = datetime.now(
-        timezone.utc
-    ) + timedelta(
-        minutes=ACCESS_TOKEN_EXPIRE_MINUTES
+def create_access_token(user_id: int) -> str:
+    expire = (
+        datetime.now(timezone.utc)
+        + timedelta(
+            minutes=settings.jwt_expire_minutes
+        )
     )
 
     payload = {
@@ -163,6 +155,25 @@ def require_super_admin(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Super Admin access required.",
+        )
+
+    return current_user
+
+
+# =========================================================
+# PLAN CHECKS
+# =========================================================
+
+def require_pro(
+    current_user: User = Depends(
+        get_current_user
+    ),
+) -> User:
+
+    if current_user.plan != "Pro":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Pro license required.",
         )
 
     return current_user
