@@ -16,11 +16,50 @@ from sqlalchemy.orm import Mapped, mapped_column
 from backend.database import Base
 
 
+# =========================================================
+# USER
+# =========================================================
+
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(120))
+    id: Mapped[int] = mapped_column(
+        primary_key=True
+    )
+
+    name: Mapped[str] = mapped_column(
+        String(120)
+    )
+
+    email: Mapped[str] = mapped_column(
+        String(255),
+        unique=True,
+        index=True,
+    )
+
+    password_hash: Mapped[str] = mapped_column(
+        String(255)
+    )
+
+    # user
+    # admin
+    # super_admin
+    role: Mapped[str] = mapped_column(
+        String(30),
+        default="user",
+    )
+
+    # Starter
+    # Pro
+    plan: Mapped[str] = mapped_column(
+        String(30),
+        default="Starter",
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+    )
 
     # 0 = READ ONLY
     # 1 = RECOMMEND
@@ -32,10 +71,16 @@ class User(Base):
     )
 
 
+# =========================================================
+# SHOP
+# =========================================================
+
 class Shop(Base):
     __tablename__ = "shops"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(
+        primary_key=True
+    )
 
     name: Mapped[str] = mapped_column(
         String(200)
@@ -51,6 +96,10 @@ class Shop(Base):
         default="EUR",
     )
 
+
+# =========================================================
+# PRODUCT
+# =========================================================
 
 class Product(Base):
     __tablename__ = "products"
@@ -105,6 +154,10 @@ class Product(Base):
     )
 
 
+# =========================================================
+# PRODUCT SNAPSHOT
+# =========================================================
+
 class ProductSnapshot(Base):
     __tablename__ = "product_snapshots"
 
@@ -137,6 +190,10 @@ class ProductSnapshot(Base):
         nullable=True,
     )
 
+
+# =========================================================
+# ORDER
+# =========================================================
 
 class Order(Base):
     __tablename__ = "orders"
@@ -172,6 +229,10 @@ class Order(Base):
     )
 
 
+# =========================================================
+# ORDER ITEM
+# =========================================================
+
 class OrderItem(Base):
     __tablename__ = "order_items"
 
@@ -200,6 +261,10 @@ class OrderItem(Base):
     )
 
 
+# =========================================================
+# INVENTORY SNAPSHOT
+# =========================================================
+
 class InventorySnapshot(Base):
     __tablename__ = "inventory_snapshots"
 
@@ -227,6 +292,10 @@ class InventorySnapshot(Base):
         nullable=True,
     )
 
+
+# =========================================================
+# MARKETING METRIC
+# =========================================================
 
 class MarketingMetric(Base):
     __tablename__ = "marketing_metrics"
@@ -260,6 +329,10 @@ class MarketingMetric(Base):
     )
 
 
+# =========================================================
+# COST
+# =========================================================
+
 class Cost(Base):
     __tablename__ = "costs"
 
@@ -285,6 +358,10 @@ class Cost(Base):
         default=True,
     )
 
+
+# =========================================================
+# PRODUCT SCORE
+# =========================================================
 
 class ProductScore(Base):
     __tablename__ = "product_scores"
@@ -329,6 +406,10 @@ class ProductScore(Base):
     )
 
 
+# =========================================================
+# RECOMMENDATION
+# =========================================================
+
 class Recommendation(Base):
     __tablename__ = "recommendations"
 
@@ -359,6 +440,10 @@ class Recommendation(Base):
         default="RECOMMEND",
     )
 
+
+# =========================================================
+# DAILY REPORT
+# =========================================================
 
 class DailyReport(Base):
     __tablename__ = "daily_reports"
