@@ -19,6 +19,13 @@ class Settings(BaseSettings):
 
     jwt_expire_minutes: int = 1440
 
+    # One-time Super Admin bootstrap secret.
+    #
+    # IMPORTANT:
+    # Set this through the Render environment variables.
+    # Never commit the real secret to GitHub.
+    phoenix_bootstrap_secret: str = ""
+
     # =========================================================
     # SHOPIFY
     # =========================================================
