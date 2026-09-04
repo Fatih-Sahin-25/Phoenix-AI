@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
@@ -30,10 +30,10 @@ router = APIRouter()
 # =========================================================
 
 
-class RegisterRequest(BaseModel):
-    name: str
-    email: EmailStr
+class CreateCustomerRequest(BaseModel):
+    username: str
     password: str
+    plan: str = "Starter"
 
 
 # =========================================================
@@ -56,99 +56,27 @@ def health():
 # =========================================================
 
 
-@router.post("/auth/register")
-def register(
-    request: RegisterRequest,
-    db: Session = Depends(get_db),
-):
-    """
-    Register a normal Phoenix user.
-
-    New users start with:
-    role = user
-    plan = Starter
-    autonomy_level = 0
-    """
-
-    email = request.email.lower().strip()
-
-    if len(request.password) < 8:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Password must contain at least 8 characters.",
-        )
-
-    existing_user = (
-        db.query(User)
-        .filter(User.email == email)
-        .first()
-    )
-
-    if existing_user is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this email already exists.",
-        )
-
-    user = User(
-        name=request.name.strip(),
-        email=email,
-        password_hash=hash_password(
-            request.password
-        ),
-        role="user",
-        plan="Starter",
-        is_active=True,
-        autonomy_level=0,
-    )
-
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-
-    return {
-        "success": True,
-        "message": "Account created successfully.",
-        "user": {
-            "id": user.id,
-            "name": user.name,
-            "email": user.email,
-            "role": user.role,
-            "plan": user.plan,
-        },
-    }
-
-
-# =========================================================
-# LOGIN
-# =========================================================
-
-
 @router.post("/auth/login")
 def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
     """
-    Authenticate a user and return a JWT access token.
-
-    OAuth2PasswordRequestForm uses:
-    username = email
-    password = password
+    Authenticate a Phoenix user with username and password.
     """
 
-    email = form_data.username.lower().strip()
+    username = form_data.username.strip()
 
     user = (
         db.query(User)
-        .filter(User.email == email)
+        .filter(User.username == username)
         .first()
     )
 
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password.",
+            detail="Incorrect username or password.",
             headers={
                 "WWW-Authenticate": "Bearer"
             },
@@ -160,7 +88,7 @@ def login(
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password.",
+            detail="Incorrect username or password.",
             headers={
                 "WWW-Authenticate": "Bearer"
             },
@@ -181,10 +109,10 @@ def login(
         "token_type": "bearer",
         "user": {
             "id": user.id,
-            "name": user.name,
-            "email": user.email,
+            "username": user.username,
             "role": user.role,
             "plan": user.plan,
+            "is_active": user.is_active,
         },
     }
 
@@ -208,8 +136,7 @@ def get_me(
         "authenticated": True,
         "user": {
             "id": current_user.id,
-            "name": current_user.name,
-            "email": current_user.email,
+            "username": current_user.username,
             "role": current_user.role,
             "plan": current_user.plan,
             "is_active": current_user.is_active,
@@ -238,8 +165,7 @@ def admin_test(
         "message": "Admin access granted.",
         "user": {
             "id": current_user.id,
-            "name": current_user.name,
-            "email": current_user.email,
+            "username": current_user.username,
             "role": current_user.role,
         },
     }
@@ -265,10 +191,170 @@ def super_admin_test(
         "message": "Super Admin access granted.",
         "user": {
             "id": current_user.id,
-            "name": current_user.name,
-            "email": current_user.email,
+            "username": current_user.username,
             "role": current_user.role,
         },
+    }
+
+
+# =========================================================
+# SUPER ADMIN — CREATE CUSTOMER ACCOUNT
+# =========================================================
+
+
+@router.post("/admin/customers")
+def create_customer(
+    request: CreateCustomerRequest,
+    current_user: User = Depends(
+        require_super_admin
+    ),
+    db: Session = Depends(get_db),
+):
+    """
+    Create a customer account.
+
+    ONLY the Super Admin can create customer accounts.
+    """
+
+    username = request.username.strip()
+
+    if len(username) < 3:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username must contain at least 3 characters.",
+        )
+
+    if len(request.password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must contain at least 8 characters.",
+        )
+
+    if request.plan not in {
+        "Starter",
+        "Pro",
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Plan must be Starter or Pro.",
+        )
+
+    existing_user = (
+        db.query(User)
+        .filter(User.username == username)
+        .first()
+    )
+
+    if existing_user is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this username already exists.",
+        )
+
+    customer = User(
+        username=username,
+        password_hash=hash_password(
+            request.password
+        ),
+        role="user",
+        plan=request.plan,
+        is_active=True,
+        autonomy_level=0,
+    )
+
+    db.add(customer)
+    db.commit()
+    db.refresh(customer)
+
+    return {
+        "success": True,
+        "message": "Customer account created successfully.",
+        "customer": {
+            "id": customer.id,
+            "username": customer.username,
+            "role": customer.role,
+            "plan": customer.plan,
+            "is_active": customer.is_active,
+        },
+    }
+
+
+# =========================================================
+# SUPER ADMIN — LIST CUSTOMERS
+# =========================================================
+
+
+@router.get("/admin/customers")
+def list_customers(
+    current_user: User = Depends(
+        require_super_admin
+    ),
+    db: Session = Depends(get_db),
+):
+    """
+    List all customer accounts.
+
+    ONLY the Super Admin can access this endpoint.
+    """
+
+    customers = (
+        db.query(User)
+        .filter(User.role == "user")
+        .order_by(User.id)
+        .all()
+    )
+
+    return {
+        "count": len(customers),
+        "customers": [
+            {
+                "id": customer.id,
+                "username": customer.username,
+                "plan": customer.plan,
+                "is_active": customer.is_active,
+            }
+            for customer in customers
+        ],
+    }
+
+
+# =========================================================
+# ADMIN — MONITOR CUSTOMERS
+# =========================================================
+
+
+@router.get("/admin/monitor")
+def monitor_customers(
+    current_user: User = Depends(
+        require_admin
+    ),
+    db: Session = Depends(get_db),
+):
+    """
+    Admin monitoring endpoint.
+
+    Admins can monitor customer accounts.
+    They cannot create accounts or change licenses.
+    """
+
+    customers = (
+        db.query(User)
+        .filter(User.role == "user")
+        .order_by(User.id)
+        .all()
+    )
+
+    return {
+        "count": len(customers),
+        "customers": [
+            {
+                "id": customer.id,
+                "username": customer.username,
+                "plan": customer.plan,
+                "is_active": customer.is_active,
+            }
+            for customer in customers
+        ],
     }
 
 
@@ -395,10 +481,6 @@ def sales(
 
     products = db.query(Product).all()
 
-    # -----------------------------------------------------
-    # DAILY SALES
-    # -----------------------------------------------------
-
     daily = {}
 
     for order in orders:
@@ -425,10 +507,6 @@ def sales(
             item["revenue"],
             2,
         )
-
-    # -----------------------------------------------------
-    # PRODUCT SALES
-    # -----------------------------------------------------
 
     product_map = {
         product.id: product
@@ -477,10 +555,6 @@ def sales(
         key=lambda item: item["revenue"],
         reverse=True,
     )
-
-    # -----------------------------------------------------
-    # SUMMARY
-    # -----------------------------------------------------
 
     total_revenue = sum(
         item["revenue"]
@@ -566,10 +640,6 @@ def strategies(
 
     products = calculate_product_scores(db)
 
-    # -----------------------------------------------------
-    # CREATE DEFAULT DEMO STRATEGIES
-    # -----------------------------------------------------
-
     if not strategy_store.list():
 
         strategy_store.add(
@@ -637,10 +707,6 @@ def strategies(
             "created_at": strategy.created_at,
             "matched_products": matched_products,
         })
-
-    # -----------------------------------------------------
-    # PRODUCT STRATEGY RANKING
-    # -----------------------------------------------------
 
     ranked_products = []
 
