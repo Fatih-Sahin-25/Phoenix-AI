@@ -18,11 +18,44 @@ from backend.auth import (
     hash_password,
     require_admin,
     require_super_admin,
+    require_pro,
     verify_password,
 )
 
 
 router = APIRouter()
+
+
+# =========================================================
+# ACCESS CONTROL
+# =========================================================
+
+
+def require_pro_or_admin(
+    current_user: User = Depends(
+        get_current_user
+    ),
+) -> User:
+    """
+    Pro customers can access Pro modules.
+
+    Admins and Super Admins can also access
+    Phoenix modules for monitoring purposes.
+    """
+
+    if current_user.role in {
+        "admin",
+        "super_admin",
+    }:
+        return current_user
+
+    if current_user.plan != "Pro":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Pro license required.",
+        )
+
+    return current_user
 
 
 # =========================================================
@@ -62,7 +95,8 @@ def login(
     db: Session = Depends(get_db),
 ):
     """
-    Authenticate a Phoenix user with username and password.
+    Authenticate a Phoenix user with username
+    and password.
     """
 
     username = form_data.username.strip()
@@ -113,6 +147,7 @@ def login(
             "role": user.role,
             "plan": user.plan,
             "is_active": user.is_active,
+            "autonomy_level": user.autonomy_level,
         },
     }
 
@@ -130,18 +165,18 @@ def get_me(
 ):
     """
     Return the currently authenticated user.
+
+    The response intentionally matches the
+    frontend AuthUser structure.
     """
 
     return {
-        "authenticated": True,
-        "user": {
-            "id": current_user.id,
-            "username": current_user.username,
-            "role": current_user.role,
-            "plan": current_user.plan,
-            "is_active": current_user.is_active,
-            "autonomy_level": current_user.autonomy_level,
-        },
+        "id": current_user.id,
+        "username": current_user.username,
+        "role": current_user.role,
+        "plan": current_user.plan,
+        "is_active": current_user.is_active,
+        "autonomy_level": current_user.autonomy_level,
     }
 
 
@@ -221,13 +256,19 @@ def create_customer(
     if len(username) < 3:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username must contain at least 3 characters.",
+            detail=(
+                "Username must contain at least "
+                "3 characters."
+            ),
         )
 
     if len(request.password) < 8:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Password must contain at least 8 characters.",
+            detail=(
+                "Password must contain at least "
+                "8 characters."
+            ),
         )
 
     if request.plan not in {
@@ -248,7 +289,10 @@ def create_customer(
     if existing_user is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this username already exists.",
+            detail=(
+                "An account with this username "
+                "already exists."
+            ),
         )
 
     customer = User(
@@ -268,7 +312,9 @@ def create_customer(
 
     return {
         "success": True,
-        "message": "Customer account created successfully.",
+        "message": (
+            "Customer account created successfully."
+        ),
         "customer": {
             "id": customer.id,
             "username": customer.username,
@@ -365,14 +411,25 @@ def monitor_customers(
 
 @router.post("/demo/seed")
 def seed_demo(
+    current_user: User = Depends(
+        get_current_user
+    ),
     db: Session = Depends(get_db),
 ):
+    """
+    Seed synthetic demo data.
+
+    Authentication is required.
+    """
+
     seed_demo_data(db)
 
     return {
         "success": True,
         "mode": "DEMO MODE",
-        "message": "Synthetic demo data created.",
+        "message": (
+            "Synthetic demo data created."
+        ),
     }
 
 
@@ -383,8 +440,18 @@ def seed_demo(
 
 @router.get("/products")
 def products(
+    current_user: User = Depends(
+        require_pro_or_admin
+    ),
     db: Session = Depends(get_db),
 ):
+    """
+    Product intelligence.
+
+    Requires Pro for customers.
+    Admins and Super Admins are allowed.
+    """
+
     results = calculate_product_scores(db)
 
     return {
@@ -401,8 +468,18 @@ def products(
 
 @router.get("/finance")
 def finance(
+    current_user: User = Depends(
+        require_pro_or_admin
+    ),
     db: Session = Depends(get_db),
 ):
+    """
+    Financial intelligence.
+
+    Requires Pro for customers.
+    Admins and Super Admins are allowed.
+    """
+
     result = calculate_finances(
         db,
         start_date=date.today(),
@@ -422,8 +499,17 @@ def finance(
 
 @router.get("/report/daily")
 def daily_report(
+    current_user: User = Depends(
+        require_pro_or_admin
+    ),
     db: Session = Depends(get_db),
 ):
+    """
+    Daily Phoenix report.
+
+    Requires Pro for customers.
+    """
+
     return generate_daily_report(db)
 
 
@@ -434,11 +520,14 @@ def daily_report(
 
 @router.get("/sales")
 def sales(
+    current_user: User = Depends(
+        require_pro_or_admin
+    ),
     db: Session = Depends(get_db),
 ):
     """
-    Sales intelligence based on demo orders and
-    product snapshots.
+    Sales intelligence based on demo orders
+    and product snapshots.
 
     READ_ONLY:
     Phoenix only observes and analyzes sales.
@@ -485,7 +574,11 @@ def sales(
 
     for order in orders:
 
-        day = order.created_at.date().isoformat()
+        day = (
+            order.created_at
+            .date()
+            .isoformat()
+        )
 
         if day not in daily:
             daily[day] = {
@@ -500,7 +593,9 @@ def sales(
 
         daily[day]["orders"] += 1
 
-    daily_sales = list(daily.values())
+    daily_sales = list(
+        daily.values()
+    )
 
     for item in daily_sales:
         item["revenue"] = round(
@@ -533,13 +628,13 @@ def sales(
                 "revenue": 0.0,
             }
 
-        product_sales[name]["units_sold"] += (
-            snapshot.units_sold or 0
-        )
+        product_sales[name][
+            "units_sold"
+        ] += snapshot.units_sold or 0
 
-        product_sales[name]["revenue"] += (
-            snapshot.revenue or 0
-        )
+        product_sales[name][
+            "revenue"
+        ] += snapshot.revenue or 0
 
     product_sales_list = list(
         product_sales.values()
@@ -569,17 +664,20 @@ def sales(
     today_revenue = sum(
         item["revenue"]
         for item in daily_sales
-        if item["date"] == today.isoformat()
+        if item["date"]
+        == today.isoformat()
     )
 
     today_orders = sum(
         item["orders"]
         for item in daily_sales
-        if item["date"] == today.isoformat()
+        if item["date"]
+        == today.isoformat()
     )
 
     previous_revenue = (
-        total_revenue - today_revenue
+        total_revenue
+        - today_revenue
     )
 
     if previous_revenue > 0:
@@ -595,7 +693,9 @@ def sales(
 
     return {
         "mode": "DEMO MODE",
-        "data_source": "SYNTHETIC DEMO DATA",
+        "data_source": (
+            "SYNTHETIC DEMO DATA"
+        ),
         "period": {
             "start": start_date.isoformat(),
             "end": today.isoformat(),
@@ -628,14 +728,17 @@ def sales(
 
 @router.get("/strategies")
 def strategies(
+    current_user: User = Depends(
+        require_pro_or_admin
+    ),
     db: Session = Depends(get_db),
 ):
     """
     Phoenix strategy intelligence.
 
     Strategies currently operate in READ_ONLY mode.
-    They generate analysis and recommendations but
-    never execute business actions.
+    They generate analysis and recommendations
+    but never execute business actions.
     """
 
     products = calculate_product_scores(db)
@@ -753,7 +856,9 @@ def strategies(
 
     return {
         "mode": "DEMO MODE",
-        "data_source": "SYNTHETIC DEMO DATA",
+        "data_source": (
+            "SYNTHETIC DEMO DATA"
+        ),
         "strategies": strategy_results,
         "product_ranking": ranked_products,
         "read_only": True,
@@ -767,8 +872,17 @@ def strategies(
 
 @router.get("/market-intelligence")
 def market_intelligence(
+    current_user: User = Depends(
+        require_pro_or_admin
+    ),
     db: Session = Depends(get_db),
 ):
+    """
+    Market intelligence.
+
+    Requires Pro for customers.
+    """
+
     countries = [
         {
             "country": "Germany",
@@ -956,7 +1070,9 @@ def market_intelligence(
 
     return {
         "mode": "DEMO MODE",
-        "data_source": "SYNTHETIC DEMO DATA",
+        "data_source": (
+            "SYNTHETIC DEMO DATA"
+        ),
         "count": len(countries),
         "countries": countries,
     }
@@ -969,9 +1085,24 @@ def market_intelligence(
 
 @router.get("/dashboard")
 def dashboard(
+    current_user: User = Depends(
+        get_current_user
+    ),
     db: Session = Depends(get_db),
 ):
-    product_data = calculate_product_scores(db)
+    """
+    Main Phoenix Overview.
+
+    Starter users are allowed to access the
+    Overview dashboard.
+
+    Pro users, Admins and Super Admins are
+    also allowed.
+    """
+
+    product_data = calculate_product_scores(
+        db
+    )
 
     finance_data = calculate_finances(
         db,
@@ -979,9 +1110,14 @@ def dashboard(
         end_date=date.today(),
     )
 
-    report_data = generate_daily_report(db)
+    report_data = generate_daily_report(
+        db
+    )
 
-    market_data = market_intelligence(db)
+    market_data = market_intelligence(
+        current_user=current_user,
+        db=db,
+    )
 
     return {
         "system": {
