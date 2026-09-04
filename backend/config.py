@@ -9,14 +9,40 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./data/phoenix.db"
 
+    # =====================================================
+    # AUTHENTICATION
+    # =====================================================
+
+    jwt_secret_key: str = (
+        "CHANGE-THIS-IN-PRODUCTION"
+    )
+
+    jwt_expire_minutes: int = 1440
+
+    # =====================================================
+    # SHOPIFY
+    # =====================================================
+
     shopify_store_domain: str = ""
     shopify_access_token: str = ""
     shopify_api_version: str = "2026-07"
 
+    # =====================================================
+    # AI
+    # =====================================================
+
     ai_api_key: str = ""
+
+    # =====================================================
+    # SYNC
+    # =====================================================
 
     shop_sync_interval: int = 30
     market_sync_interval: int = 120
+
+    # =====================================================
+    # AUTONOMY
+    # =====================================================
 
     max_daily_autonomous_spend: float = 0
 
