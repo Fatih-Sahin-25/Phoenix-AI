@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   Activity,
   AlertTriangle,
@@ -32,6 +38,10 @@ import {
   getMarketIntelligence,
   getSales,
   seedDemo,
+  login,
+  getMe,
+  logout,
+  type AuthUser,
 } from "./api";
 
 import type {
@@ -93,12 +103,337 @@ function score(value: number | null | undefined) {
   return value.toFixed(1);
 }
 
+
+/* ========================================================= */
+/* LOGIN */
+/* ========================================================= */
+
+function LoginPage({
+  onLogin,
+}: {
+  onLogin: (
+    username: string,
+    password: string
+  ) => Promise<void>;
+}) {
+  const [username, setUsername] =
+    useState("");
+
+  const [password, setPassword] =
+    useState("");
+
+  const [loading, setLoading] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  const submit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    if (
+      !username.trim() ||
+      !password
+    ) {
+      setError(
+        "Username und Passwort eingeben."
+      );
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+
+      await onLogin(
+        username.trim(),
+        password
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Login fehlgeschlagen."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "#080b12",
+        padding: "24px",
+      }}
+    >
+      <div
+        style={{
+          width: "100%",
+          maxWidth: "430px",
+          background: "#0d121b",
+          border: "1px solid #202a38",
+          borderRadius: "18px",
+          padding: "38px",
+          boxShadow:
+            "0 25px 80px rgba(0,0,0,0.45)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "14px",
+            marginBottom: "32px",
+          }}
+        >
+          <div
+            style={{
+              width: "48px",
+              height: "48px",
+              borderRadius: "13px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "#ffffff",
+              color: "#080b12",
+              fontSize: "22px",
+              fontWeight: 800,
+            }}
+          >
+            P
+          </div>
+
+          <div>
+            <strong
+              style={{
+                display: "block",
+                fontSize: "20px",
+                color: "#ffffff",
+              }}
+            >
+              Phoenix AI
+            </strong>
+
+            <span
+              style={{
+                display: "block",
+                marginTop: "3px",
+                color: "#8b96a8",
+                fontSize: "13px",
+              }}
+            >
+              Business Intelligence
+            </span>
+          </div>
+        </div>
+
+        <div
+          style={{
+            marginBottom: "26px",
+          }}
+        >
+          <p
+            style={{
+              margin: "0 0 7px",
+              fontSize: "11px",
+              letterSpacing: "0.14em",
+              color: "#7f8ba0",
+              fontWeight: 700,
+            }}
+          >
+            PHOENIX AI
+          </p>
+
+          <h1
+            style={{
+              margin: 0,
+              color: "#ffffff",
+              fontSize: "30px",
+              lineHeight: 1.15,
+            }}
+          >
+            Welcome back.
+          </h1>
+
+          <p
+            style={{
+              margin: "10px 0 0",
+              color: "#8b96a8",
+              fontSize: "14px",
+              lineHeight: 1.6,
+            }}
+          >
+            Sign in to access your
+            Phoenix intelligence
+            dashboard.
+          </p>
+        </div>
+
+        <form onSubmit={submit}>
+          <label
+            style={{
+              display: "block",
+              marginBottom: "7px",
+              color: "#cbd3df",
+              fontSize: "13px",
+              fontWeight: 600,
+            }}
+          >
+            Username
+          </label>
+
+          <input
+            value={username}
+            onChange={(event) =>
+              setUsername(
+                event.target.value
+              )
+            }
+            autoComplete="username"
+            placeholder="Username"
+            disabled={loading}
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              background: "#080d14",
+              border:
+                "1px solid #273243",
+              borderRadius: "10px",
+              padding: "12px 13px",
+              color: "#ffffff",
+              outline: "none",
+              marginBottom: "17px",
+            }}
+          />
+
+          <label
+            style={{
+              display: "block",
+              marginBottom: "7px",
+              color: "#cbd3df",
+              fontSize: "13px",
+              fontWeight: 600,
+            }}
+          >
+            Password
+          </label>
+
+          <input
+            type="password"
+            value={password}
+            onChange={(event) =>
+              setPassword(
+                event.target.value
+              )
+            }
+            autoComplete="current-password"
+            placeholder="Password"
+            disabled={loading}
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              background: "#080d14",
+              border:
+                "1px solid #273243",
+              borderRadius: "10px",
+              padding: "12px 13px",
+              color: "#ffffff",
+              outline: "none",
+              marginBottom: "18px",
+            }}
+          />
+
+          {error && (
+            <div
+              style={{
+                background: "#2a1418",
+                border:
+                  "1px solid #63313a",
+                borderRadius: "10px",
+                padding: "11px 12px",
+                marginBottom: "17px",
+                color: "#ffb4bd",
+                fontSize: "13px",
+                lineHeight: 1.5,
+              }}
+            >
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              width: "100%",
+              border: "none",
+              borderRadius: "10px",
+              padding: "13px",
+              background: "#ffffff",
+              color: "#080b12",
+              fontWeight: 800,
+              fontSize: "14px",
+              cursor: loading
+                ? "wait"
+                : "pointer",
+            }}
+          >
+            {loading
+              ? "Signing in..."
+              : "Sign in"}
+          </button>
+        </form>
+
+        <div
+          style={{
+            marginTop: "24px",
+            paddingTop: "20px",
+            borderTop:
+              "1px solid #202a38",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            color: "#788497",
+            fontSize: "12px",
+          }}
+        >
+          <ShieldCheck size={15} />
+
+          <span>
+            Secure Phoenix AI access
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+/* ========================================================= */
+/* APP */
+/* ========================================================= */
+
 function App() {
+  const [user, setUser] =
+    useState<AuthUser | null>(null);
+
+  const [authChecking, setAuthChecking] =
+    useState(true);
+
   const [data, setData] =
     useState<Dashboard | null>(null);
 
   const [marketData, setMarketData] =
-    useState<MarketIntelligence | null>(null);
+    useState<MarketIntelligence | null>(
+      null
+    );
 
   const [salesData, setSalesData] =
     useState<SalesData | null>(null);
@@ -111,6 +446,88 @@ function App() {
 
   const [page, setPage] =
     useState<Page>("Overview");
+
+
+  /* ========================================================= */
+  /* AUTH CHECK */
+  /* ========================================================= */
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      const token =
+        localStorage.getItem(
+          "phoenix_token"
+        );
+
+      if (!token) {
+        setAuthChecking(false);
+        return;
+      }
+
+      try {
+        const currentUser =
+          await getMe();
+
+        setUser(currentUser);
+      } catch {
+        logout();
+        setUser(null);
+      } finally {
+        setAuthChecking(false);
+      }
+    };
+
+    checkAuth();
+  }, []);
+
+
+  /* ========================================================= */
+  /* LOGIN */
+  /* ========================================================= */
+
+  const handleLogin = async (
+    username: string,
+    password: string
+  ) => {
+    const result = await login(
+      username,
+      password
+    );
+
+    localStorage.setItem(
+      "phoenix_token",
+      result.access_token
+    );
+
+    localStorage.setItem(
+      "phoenix_user",
+      JSON.stringify(result.user)
+    );
+
+    setUser(result.user);
+    setPage("Overview");
+  };
+
+
+  /* ========================================================= */
+  /* LOGOUT */
+  /* ========================================================= */
+
+  const handleLogout = () => {
+    logout();
+
+    setUser(null);
+    setData(null);
+    setMarketData(null);
+    setSalesData(null);
+    setError("");
+    setPage("Overview");
+  };
+
+
+  /* ========================================================= */
+  /* DATA */
+  /* ========================================================= */
 
   const refresh = async () => {
     try {
@@ -141,6 +558,11 @@ function App() {
     }
   };
 
+
+  /* ========================================================= */
+  /* DEMO */
+  /* ========================================================= */
+
   const startDemo = async () => {
     try {
       setLoading(true);
@@ -148,7 +570,19 @@ function App() {
 
       await seedDemo();
 
-      await refresh();
+      const [
+        dashboard,
+        market,
+        sales,
+      ] = await Promise.all([
+        getDashboard(),
+        getMarketIntelligence(),
+        getSales(),
+      ]);
+
+      setData(dashboard);
+      setMarketData(market);
+      setSalesData(sales);
     } catch (err) {
       setError(
         err instanceof Error
@@ -160,9 +594,92 @@ function App() {
     }
   };
 
+
+  /* ========================================================= */
+  /* LOAD AFTER LOGIN */
+  /* ========================================================= */
+
   useEffect(() => {
-    refresh();
-  }, []);
+    if (user) {
+      refresh();
+    }
+  }, [user]);
+
+
+  /* ========================================================= */
+  /* AUTH LOADING */
+  /* ========================================================= */
+
+  if (authChecking) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#080b12",
+          color: "#ffffff",
+          fontSize: "14px",
+        }}
+      >
+        Loading Phoenix AI...
+      </div>
+    );
+  }
+
+
+  /* ========================================================= */
+  /* LOGIN SCREEN */
+  /* ========================================================= */
+
+  if (!user) {
+    return (
+      <LoginPage
+        onLogin={handleLogin}
+      />
+    );
+  }
+
+
+  /* ========================================================= */
+  /* PLAN / ROLE */
+  /* ========================================================= */
+
+  const isStarter =
+    user.plan === "Starter";
+
+  const isAdmin =
+    user.role === "admin" ||
+    user.role === "super_admin";
+
+  const allowedPages: Page[] =
+    isStarter && !isAdmin
+      ? ["Overview"]
+      : [
+          "Overview",
+          "Market Intelligence",
+          "Products",
+          "Sales",
+          "Finance",
+          "Strategies",
+          "Reports",
+        ];
+
+
+  /* ========================================================= */
+  /* SAFE ACTIVE PAGE */
+  /* ========================================================= */
+
+  const activePage: Page =
+    allowedPages.includes(page)
+      ? page
+      : "Overview";
+
+
+  /* ========================================================= */
+  /* DATA */
+  /* ========================================================= */
 
   const products =
     data?.products ?? [];
@@ -173,19 +690,15 @@ function App() {
   const recommendations =
     data?.recommendations ?? [];
 
-  const navItems: Page[] = [
-    "Overview",
-    "Market Intelligence",
-    "Products",
-    "Sales",
-    "Finance",
-    "Strategies",
-    "Reports",
-  ];
+
+  /* ========================================================= */
+  /* RENDER */
+  /* ========================================================= */
 
   return (
     <div className="app">
       <aside className="sidebar">
+
         <div className="brand">
           <div className="brand-mark">
             P
@@ -202,14 +715,15 @@ function App() {
           </div>
         </div>
 
+
         <nav>
-          {navItems.map(
+          {allowedPages.map(
             (item) => (
               <button
                 key={item}
                 type="button"
                 className={`nav-item ${
-                  page === item
+                  activePage === item
                     ? "active"
                     : ""
                 }`}
@@ -223,32 +737,39 @@ function App() {
           )}
         </nav>
 
+
         <div className="side-note">
           <ShieldCheck size={17} />
 
           <div>
             <strong>
-              READ ONLY
+              {user.plan.toUpperCase()}
             </strong>
 
             <small>
-              Phoenix observes,
-              analyzes and
-              recommends.
+              {user.role ===
+              "super_admin"
+                ? "Super Admin"
+                : user.role === "admin"
+                ? "Admin"
+                : "Phoenix license"}
             </small>
           </div>
         </div>
       </aside>
 
+
       <main>
+
         <header className="topbar">
+
           <div>
             <p className="eyebrow">
               PHOENIX AI
             </p>
 
             <h1>
-              {page}
+              {activePage}
             </h1>
 
             <p className="muted">
@@ -258,7 +779,34 @@ function App() {
             </p>
           </div>
 
+
           <div className="actions">
+
+            <span
+              style={{
+                display:
+                  "inline-flex",
+                alignItems:
+                  "center",
+                gap: "7px",
+                padding:
+                  "8px 10px",
+                border:
+                  "1px solid #273243",
+                borderRadius:
+                  "9px",
+                color:
+                  "#9da8b8",
+                fontSize:
+                  "12px",
+              }}
+            >
+              {user.username}
+              {" · "}
+              {user.plan}
+            </span>
+
+
             <button
               type="button"
               className="icon-btn"
@@ -276,6 +824,7 @@ function App() {
               />
             </button>
 
+
             <button
               type="button"
               onClick={startDemo}
@@ -285,22 +834,65 @@ function App() {
                 ? "Loading..."
                 : "Demo Data"}
             </button>
+
+
+            <button
+              type="button"
+              onClick={handleLogout}
+            >
+              Logout
+            </button>
+
           </div>
         </header>
 
+
+        {isStarter &&
+          !isAdmin && (
+            <div
+              style={{
+                marginBottom:
+                  "20px",
+                padding:
+                  "12px 15px",
+                border:
+                  "1px solid #273243",
+                borderRadius:
+                  "10px",
+                background:
+                  "#0d121b",
+                color:
+                  "#9da8b8",
+                fontSize:
+                  "13px",
+              }}
+            >
+              Starter Plan ·
+              Upgrade to Pro to
+              unlock all Phoenix
+              modules.
+            </div>
+          )}
+
+
         {error && (
           <div className="error">
+
             <strong>
-              Phoenix connection error
+              Phoenix connection
+              error
             </strong>
 
             <p>
               {error}
             </p>
+
           </div>
         )}
 
-        {page === "Overview" && (
+
+        {activePage ===
+          "Overview" && (
           <OverviewPage
             data={data}
             products={products}
@@ -308,62 +900,90 @@ function App() {
             recommendations={
               recommendations
             }
-            marketData={marketData}
+            marketData={
+              marketData
+            }
           />
         )}
 
-        {page ===
+
+        {activePage ===
           "Market Intelligence" && (
           <MarketIntelligencePage
             data={marketData}
             loading={loading}
             refresh={refresh}
-            startDemo={startDemo}
+            startDemo={
+              startDemo
+            }
           />
         )}
 
-        {page === "Products" && (
+
+        {activePage ===
+          "Products" && (
           <ProductsPage
             products={products}
             loading={loading}
             refresh={refresh}
-            startDemo={startDemo}
+            startDemo={
+              startDemo
+            }
           />
         )}
 
-        {page === "Sales" && (
+
+        {activePage ===
+          "Sales" && (
           <SalesPage
-            salesData={salesData}
+            salesData={
+              salesData
+            }
             loading={loading}
             refresh={refresh}
-            startDemo={startDemo}
+            startDemo={
+              startDemo
+            }
           />
         )}
 
-        {page === "Finance" && (
+
+        {activePage ===
+          "Finance" && (
           <FinancePage
             finance={finance}
             loading={loading}
             refresh={refresh}
-            startDemo={startDemo}
+            startDemo={
+              startDemo
+            }
           />
         )}
 
-        {page === "Strategies" && (
+
+        {activePage ===
+          "Strategies" && (
           <ComingSoon
             title="Strategies"
-            icon={<Target size={34} />}
+            icon={
+              <Target size={34} />
+            }
           />
         )}
 
-        {page === "Reports" && (
+
+        {activePage ===
+          "Reports" && (
           <ReportsPage
             data={data}
             loading={loading}
             refresh={refresh}
-            startDemo={startDemo}
+            startDemo={
+              startDemo
+            }
           />
         )}
+
 
         <footer>
           <span>
@@ -375,6 +995,7 @@ function App() {
             controlled
           </span>
         </footer>
+
       </main>
     </div>
   );
