@@ -997,6 +997,7 @@ function App() {
           />
         )}
 
+
         {activePage === "Settings" && user && (
           <SettingsPage user={user} />
         )}
@@ -1105,9 +1106,8 @@ function buildPhoenixSignals(
           1
         )}% growth. Phoenix detects positive product momentum.`,
       level: "positive",
-      icon: (
-        <TrendingUp size={18} />
-      ),
+      icon:
+        (<TrendingUp size={18} />),
     });
   }
 
