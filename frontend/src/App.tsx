@@ -2045,8 +2045,7 @@ function MarketIntelligencePage({
 
             <strong>
               {data.count}
-            </strong
-# (file truncated: the remainder of the original file continues unchanged)
+            </strong>
           </div>
         </div>
 
