@@ -58,7 +58,8 @@ type Page =
   | "Sales"
   | "Finance"
   | "Strategies"
-  | "Reports";
+  | "Reports"
+  | "Settings";
 
 type PhoenixSignalLevel =
   | "positive"
@@ -70,6 +71,12 @@ type PhoenixSignal = {
   body: string;
   level: PhoenixSignalLevel;
   icon: ReactNode;
+};
+
+type Settings = {
+  theme: "dark" | "light";
+  systemMode: "READ_ONLY" | "LIVE";
+  enableReports: boolean;
 };
 
 const GEO_URL =
@@ -447,6 +454,22 @@ function App() {
   const [page, setPage] =
     useState<Page>("Overview");
 
+  const [settings, setSettings] =
+    useState<Settings>(() => {
+      try {
+        const raw =
+          localStorage.getItem(
+            "phoenix_settings"
+          );
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return {
+        theme: "dark",
+        systemMode: "READ_ONLY",
+        enableReports: true,
+      };
+    });
+
 
   /* ========================================================= */
   /* AUTH CHECK */
@@ -607,6 +630,56 @@ function App() {
 
 
   /* ========================================================= */
+  /* SYNC SETTINGS -> localStorage and optional data update */
+  /* ========================================================= */
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "phoenix_settings",
+        JSON.stringify(settings)
+      );
+    } catch {}
+  }, [settings]);
+
+  useEffect(() => {
+    // if backend provides system mode, keep settings.systemMode in sync
+    if (data?.system?.mode && data.system.mode !== settings.systemMode) {
+      setSettings((s) => ({ ...s, systemMode: data.system.mode }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+
+  const updateSettings = (patch: Partial<Settings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(
+          "phoenix_settings",
+          JSON.stringify(next)
+        );
+      } catch {}
+      // if we changed systemMode, update data.system.mode locally as well
+      if (patch.systemMode && data) {
+        setData((d) =>
+          d
+            ? {
+                ...d,
+                system: {
+                  ...d.system,
+                  mode: patch.systemMode,
+                },
+              }
+            : d
+        );
+      }
+      return next;
+    });
+  };
+
+
+  /* ========================================================= */
   /* AUTH LOADING */
   /* ========================================================= */
 
@@ -655,7 +728,7 @@ function App() {
 
   const allowedPages: Page[] =
     isStarter && !isAdmin
-      ? ["Overview"]
+      ? ["Overview", "Settings"]
       : [
           "Overview",
           "Market Intelligence",
@@ -664,6 +737,7 @@ function App() {
           "Finance",
           "Strategies",
           "Reports",
+          "Settings",
         ];
 
 
@@ -696,7 +770,7 @@ function App() {
   /* ========================================================= */
 
   return (
-    <div className="app">
+    <div className="app" data-theme={settings.theme}>
       <aside className="sidebar">
 
         <div className="brand">
@@ -981,6 +1055,27 @@ function App() {
             startDemo={
               startDemo
             }
+          />
+        )}
+
+        {activePage === "Settings" && (
+          <SettingsPage
+            settings={settings}
+            onChange={updateSettings}
+            isAdmin={isAdmin}
+            onSeedDemo={startDemo}
+            refresh={refresh}
+            clearLocalCache={() => {
+              localStorage.removeItem("phoenix_settings");
+              localStorage.removeItem("phoenix_user");
+              localStorage.removeItem("phoenix_token");
+              localStorage.removeItem("phoenix_users");
+              setSettings({
+                theme: "dark",
+                systemMode: data?.system?.mode ?? "READ_ONLY",
+                enableReports: true,
+              });
+            }}
           />
         )}
 
@@ -1675,6 +1770,168 @@ function Metric({
 
 
 /* ========================================================= */
+/* SETTINGS + ADMIN PANEL */
+/* ========================================================= */
+
+function SettingsPage({
+  settings,
+  onChange,
+  isAdmin,
+  onSeedDemo,
+  refresh,
+  clearLocalCache,
+}: {
+  settings: Settings;
+  onChange: (patch: Partial<Settings>) => void;
+  isAdmin: boolean;
+  onSeedDemo: () => void;
+  refresh: () => void;
+  clearLocalCache: () => void;
+}) {
+  return (
+    <div style={{ padding: 10 }}>
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <p className="eyebrow">SETTINGS</p>
+            <h2>Application settings</h2>
+            <p className="panel-description">Change theme and system behavior. Settings are persisted locally.</p>
+          </div>
+        </div>
+
+        <div style={{ padding: 12 }}>
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ display: "block", marginBottom: 6 }}>Theme</label>
+
+            <select
+              value={settings.theme}
+              onChange={(e) => onChange({ theme: e.target.value as Settings["theme"] })}
+            >
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ display: "block", marginBottom: 6 }}>System Mode</label>
+
+            <select
+              value={settings.systemMode}
+              onChange={(e) => onChange({ systemMode: e.target.value as Settings["systemMode"] })}
+            >
+              <option value="READ_ONLY">READ_ONLY</option>
+              <option value="LIVE">LIVE</option>
+            </select>
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={settings.enableReports}
+                onChange={(e) => onChange({ enableReports: e.target.checked })}
+              />
+              Enable Reports
+            </label>
+          </div>
+        </div>
+      </section>
+
+      {isAdmin && (
+        <section className="panel" style={{ marginTop: 16 }}>
+          <div className="panel-head">
+            <div>
+              <p className="eyebrow">ADMIN</p>
+              <h2>Admin control panel</h2>
+              <p className="panel-description">Tools for administrators: manage demo data, cache and local test users.</p>
+            </div>
+          </div>
+
+          <div style={{ padding: 12, display: "grid", gap: 12 }}>
+            <AdminUsers />
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" onClick={onSeedDemo}>Seed Demo Data</button>
+              <button type="button" onClick={refresh}>Refresh Data</button>
+              <button type="button" onClick={clearLocalCache}>Clear Local Cache</button>
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function AdminUsers() {
+  type LocalUser = { username: string; role: string; plan?: string };
+  const [users, setUsers] = useState<LocalUser[]>(() => {
+    try {
+      const raw = localStorage.getItem("phoenix_users");
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    // default demo users
+    return [
+      { username: "alice", role: "admin", plan: "Pro" },
+      { username: "bob", role: "starter", plan: "Starter" },
+    ];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("phoenix_users", JSON.stringify(users));
+    } catch {}
+  }, [users]);
+
+  const addUser = (username: string) => {
+    if (!username) return;
+    setUsers((u) => [...u, { username, role: "starter", plan: "Starter" }]);
+  };
+
+  const promote = (i: number) => {
+    setUsers((u) => u.map((user, idx) => (idx === i ? { ...user, role: "admin" } : user)));
+  };
+
+  const removeUser = (i: number) => {
+    setUsers((u) => u.filter((_, idx) => idx !== i));
+  };
+
+  return (
+    <div>
+      <strong>Local users</strong>
+      <div style={{ marginTop: 8 }}>
+        {users.map((u, i) => (
+          <div key={`${u.username}-${i}`} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px dashed #2b3440" }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>{u.username}</div>
+              <div style={{ fontSize: 12, color: "#9da8b8" }}>{u.role} · {u.plan}</div>
+            </div>
+
+            <div style={{ display: "flex", gap: 8 }}>
+              {u.role !== "admin" && <button onClick={() => promote(i)}>Promote</button>}
+              <button onClick={() => removeUser(i)}>Remove</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ marginTop: 10 }}>
+        <AddUserForm onAdd={addUser} />
+      </div>
+    </div>
+  );
+}
+
+function AddUserForm({ onAdd }: { onAdd: (username: string) => void }) {
+  const [value, setValue] = useState("");
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onAdd(value.trim()); setValue(""); }}>
+      <input placeholder="username" value={value} onChange={(e) => setValue(e.target.value)} />
+      <button type="submit">Add</button>
+    </form>
+  );
+}
+
+
+/* ========================================================= */
 /* MARKET INTELLIGENCE */
 /* ========================================================= */
 
@@ -1788,7 +2045,8 @@ function MarketIntelligencePage({
 
             <strong>
               {data.count}
-            </strong>
+            </strong
+# (file truncated: the remainder of the original file continues unchanged)
           </div>
         </div>
 
