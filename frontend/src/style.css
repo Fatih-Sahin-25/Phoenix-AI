@@ -3121,3 +3121,66 @@ min-width: 62px;
   .score-body { padding: 10px; overflow-wrap: anywhere; }
   .score-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
+
+/* Phase 3 — Overview */
+.p3, .overview-intelligence-grid { display: grid; gap: 16px; margin-bottom: 16px; grid-template-columns: minmax(0, 1fr); }
+.p3 .panel, .overview-intelligence-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.p3-head, .p3-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.p3-head { justify-content: space-between; }
+.p3-controls { gap: 6px; margin-block: 8px; }
+.p3-controls button, .p3 select { min-height: 42px; padding: 9px 13px; font-size: 13px; }
+.p3 select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong); border-radius: 9px; }
+.p3-controls [aria-pressed=true] { color: var(--phoenix); border-color: #698752; background: #19251c; }
+.p3 label { cursor: pointer; display: flex; align-items: center; min-height: 42px; gap: 6px; padding-inline: 5px; }
+.p3 input, .p3 meter, .p3 progress { accent-color: var(--phoenix); }
+.p3 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.p3-hero, .overview-intelligence-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
+.p3 p:not(.eyebrow), .p3 output, .p3 li, .p3 label, .p3-head > span, .p3-kpis article {
+  color: var(--text-soft); font-size: 13px; line-height: 1.6;
+}
+.p3 p:not(.eyebrow) { margin: 8px 0 0; }
+.p3 h2 { line-height: 1.35; }
+.p3-health { background: radial-gradient(circle at 100% 0, #233827, transparent 76%), var(--panel); }
+.p3-health strong { display: block; font-size: 26px; color: var(--phoenix); margin: 10px 0; }
+.p3 meter, .p3 progress { width: 100%; height: 12px; }
+.p3 summary { padding: 10px 0; font-size: 13px; color: var(--blue); cursor: pointer; }
+.p3-kpis { display: grid; gap: 10px; grid-template-columns: repeat(5, minmax(0,1fr)); }
+.p3-kpis article { padding: 15px; }
+.p3-kpis strong { display: block; margin: 6px 0; color: var(--text); font-size: clamp(17px,1.42vw,24px); font-variant-numeric: tabular-nums; }
+.p3-kpis small { color: #a2b3ca; font-size: 12px; }
+.p3-kpis svg { vertical-align: middle; }
+.p3-chart > svg { width: 100%; display: block; margin-top: 12px; }
+.p3-chart text { font-size: 14px; fill: #b6c8de; }
+.p3-chart input { display: block; width: 100%; min-height: 36px; margin: 0; }
+.p3 .revenue { color: var(--blue); }
+.p3 .profit { color: var(--phoenix); }
+.p3 .negative { color: var(--danger); }
+.p3-scroll { max-height: 290px; overflow: auto; }
+.p3 table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.p3 th, .p3 td { text-align: left; padding: 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.p3 th { position: sticky; top: 0; background: var(--panel-2); }
+.p3-quality progress { margin: 18px 0 6px; }
+.p3-quality ul { padding-left: 18px; }
+.p3 .p3-next { padding: 14px; border-left: 3px solid var(--phoenix); background: var(--panel-2); }
+.p3-next b { display: block; color: var(--text); }
+.p3 .phoenix-signals-list { margin-top: 16px; }
+.p3 .phoenix-signal-top span { font-size: 12px; }
+.overview-focus-card { display: flex; gap: 12px; margin-top: 14px; font-size: 13px; }
+.overview-focus-card span, .overview-focus-card p { color: var(--text-soft); font-size: 12px; }
+.overview-focus-card strong { display: block; margin-top: 4px; }
+@media (max-width: 1280px) {
+  .p3-kpis { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .overview-intelligence-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 860px) {
+  .p3-hero { grid-template-columns: minmax(0,1fr); }
+  .p3-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .p3-kpis article:last-child { grid-column: 1 / -1; }
+  .p3-controls { gap: 5px; }
+}
+@media (max-width: 480px) {
+  .p3-kpis article { padding: 10px; }
+  .p3-controls button { padding: 8px 10px; }
+  .p3-chart text { font-size: 21px; }
+}
+.p3-health strong.unknown { color: var(--text-soft); }
