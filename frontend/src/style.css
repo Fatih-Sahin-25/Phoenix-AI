@@ -54,7 +54,7 @@ background: var(--bg);
 
 body {
 margin: 0;
-min-width: 1100px;
+min-width: 0;
 background:
 radial-gradient(
 circle at 75% -10%,
@@ -3056,4 +3056,68 @@ gap: 8px;
 .sales-chart-column {
 min-width: 62px;
 }
+}
+
+/* Product score and signal evidence */
+.product-table article { border-top: 1px solid var(--border-strong); }
+.product-table .row > * { min-width: 0; overflow-wrap: anywhere; }
+.score-review { padding: 0 14px 12px; color: var(--text-soft); font-size: 13px; }
+.score-review summary { color: var(--phoenix); cursor: pointer; padding: 9px 0; }
+.score-review summary:focus-visible { outline: 2px solid var(--blue); }
+.score-body { padding: 14px; background: var(--panel-2); border-radius: 10px; }
+.score-body p { line-height: 1.6; margin: 8px 0; }
+.score-body ul { padding-left: 18px; color: var(--warning); }
+.score-stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 12px; }
+.score-stats dd { margin: 4px 0; font-size: 18px; color: var(--text); }
+.score-component { display: grid; grid-template-columns: 175px 1fr 90px; gap: 12px; align-items: center; padding: 6px 0; }
+.score-component meter { width: 100%; height: 14px; }
+.score-component strong { text-align: right; }
+.phoenix-signals-list, .report-recommendation-list { display: grid; gap: 10px; }
+.phoenix-signal, .report-recommendation {
+  display: flex; align-items: flex-start; gap: 12px; border: 1px solid var(--border);
+  background: var(--bg-soft); border-radius: 12px; padding: 14px; overflow-wrap: anywhere;
+}
+.phoenix-signal-content, .report-recommendation-content { min-width: 0; flex: 1; }
+.phoenix-signal-top, .report-recommendation-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.phoenix-signal-icon, .phoenix-signal-top span { color: var(--warning); }
+.risk .phoenix-signal-icon, .risk .phoenix-signal-top span { color: var(--danger); }
+.positive .phoenix-signal-icon, .positive .phoenix-signal-top span { color: var(--positive); }
+@media (max-width: 760px) {
+  .score-component { grid-template-columns: minmax(0,1fr) auto; gap: 4px; }
+  .score-component meter { grid-row: 2; grid-column: 1 / -1; }
+  .product-table .row { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+  .product-table .row.head { display: none; }
+  .product-table .row > *::before { display: block; color: var(--muted); font-size: 11px; }
+  .product-table .row > :nth-child(1)::before { content: "Product"; }
+  .product-table .row > :nth-child(2)::before { content: "Score"; }
+  .product-table .row > :nth-child(3)::before { content: "Investment"; }
+  .product-table .row > :nth-child(4)::before { content: "Growth"; }
+  .product-table .row > :nth-child(5)::before { content: "Margin"; }
+  .product-table .row > :nth-child(6)::before { content: "Status"; }
+}
+
+@media (max-width: 1100px) {
+  .app { display: block; }
+  .sidebar { position: static; width: 100%; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .sidebar .brand { margin: 0 0 10px; }
+  .sidebar .side-note { display: none; }
+  .sidebar nav { display: flex; flex-wrap: wrap; }
+  .sidebar .nav-item { width: auto; min-height: 44px; }
+  main { margin: 0; width: 100%; padding: 22px 18px; }
+  .topbar, .panel-head, .actions, footer { flex-wrap: wrap; }
+  .actions { min-width: 0; overflow-wrap: anywhere; }
+  .panel, .hero-card, .lower > *, .sales-analysis-grid > * { min-width: 0; }
+  .panel, .table:not(.product-table), .sales-chart { overflow-x: auto; }
+  .table:not(.product-table) .row { min-width: 580px; }
+  .hero-grid, .lower, .sales-analysis-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .cards, .market-grid, .intelligence-grid { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: 14px; }
+  .panel-head, .topbar { flex-direction: column; align-items: flex-start; }
+  .actions input { max-width: 100%; }
+  .sidebar nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .sidebar .nav-item { width: 100%; }
+  .score-body { padding: 10px; overflow-wrap: anywhere; }
+  .score-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
