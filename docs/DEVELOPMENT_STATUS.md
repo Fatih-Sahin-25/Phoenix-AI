@@ -1,3 +1,9 @@
+# Phase 2B — Financial precision
+
+In backend/finance_engine.py, sum each period's revenue and each cost category using decimal representations of stored values. Round each subtotal to EUR cents with ROUND_HALF_UP (ties away from zero). Sum rounded costs and subtract them from rounded revenue so the displayed totals reconcile. Calculate margin from those values only for positive revenue and round the percentage to two places. This is a provisional reporting convention. Source systems may round per transaction instead.
+
+Storage remains Float and API responses remain numeric. This change cannot restore precision lost during ingestion. It does not implement tax, refund or FX accounting. Tests in tests/test_stability.py cover half cents, negative amounts, sub-cent accumulation and reconciliation.
+
 # Phase 2A — Foundation & Stability
 
 Local work based on main at b9a7f089a7fcdef9b6c18c6bc3e738009f5f9073. No schema migration or deployment. The legacy ZIP is not an active source dependency.
