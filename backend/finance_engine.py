@@ -1,4 +1,6 @@
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Iterable
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -9,6 +11,15 @@ from backend.models import (
     Order,
     ProductSnapshot,
 )
+
+
+def _round_amount(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _subtotal(values: Iterable[float]) -> Decimal:
+    """Round once per period and category before deriving profit."""
+    return _round_amount(sum((Decimal(str(value)) for value in values), Decimal(0)))
 
 
 def calculate_finances(
@@ -38,7 +49,7 @@ def calculate_finances(
         .all()
     )
 
-    revenue = sum(
+    revenue = _subtotal(
         order.total
         for order in orders
     )
@@ -69,15 +80,10 @@ def calculate_finances(
         raise ValueError("Invalid finance period.")
     known_product_cost = len({row.captured_at.date() for row in snapshots}) == period_days
 
-    product_cost = 0.0
-
-    for snapshot in snapshots:
-
-        if snapshot.cost is None:
-            known_product_cost = False
-            continue
-
-        product_cost += snapshot.cost
+    known_product_cost = known_product_cost and all(
+        row.cost is not None for row in snapshots
+    )
+    product_cost = _subtotal(row.cost for row in snapshots if row.cost is not None)
 
     # --------------------------------------------------
     # OTHER COSTS
@@ -97,7 +103,7 @@ def calculate_finances(
         for cost in costs
     )
 
-    other_costs = sum(
+    other_costs = _subtotal(
         cost.amount
         for cost in costs
         if cost.known
@@ -122,7 +128,7 @@ def calculate_finances(
         for metric in marketing
     )
 
-    marketing_spend = sum(
+    marketing_spend = _subtotal(
         metric.spend
         for metric in marketing
         if metric.known
@@ -177,7 +183,7 @@ def calculate_finances(
         },
 
         "revenue": {
-            "value": round(revenue, 2) if currency_supported else None,
+            "value": float(revenue) if currency_supported else None,
             "state": "KNOWN" if currency_supported else "UNKNOWN",
         },
 
@@ -188,7 +194,7 @@ def calculate_finances(
 
         "product_cost": {
             "value": (
-                round(product_cost, 2)
+                float(product_cost)
                 if known_product_cost
                 else None
             ),
@@ -200,7 +206,7 @@ def calculate_finances(
         },
 
         "marketing_spend": {
-            "value": round(marketing_spend, 2) if known_marketing else None,
+            "value": float(marketing_spend) if known_marketing else None,
             "state": (
                 "KNOWN"
                 if known_marketing
@@ -209,7 +215,7 @@ def calculate_finances(
         },
 
         "other_costs": {
-            "value": round(other_costs, 2) if known_other_costs else None,
+            "value": float(other_costs) if known_other_costs else None,
             "state": (
                 "KNOWN"
                 if known_other_costs
@@ -219,7 +225,7 @@ def calculate_finances(
 
         "total_costs": {
             "value": (
-                round(total_costs, 2)
+                float(total_costs)
                 if total_costs is not None
                 else None
             ),
@@ -228,7 +234,7 @@ def calculate_finances(
 
         "profit": {
             "value": (
-                round(profit, 2)
+                float(profit)
                 if profit is not None
                 else None
             ),
@@ -237,7 +243,7 @@ def calculate_finances(
 
         "profit_margin": {
             "value": (
-                round(profit_margin, 2)
+                float(_round_amount(profit_margin))
                 if profit_margin is not None
                 else None
             ),
