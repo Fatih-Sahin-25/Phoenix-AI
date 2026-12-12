@@ -1,3 +1,44 @@
+# Phase 2 — Integration and release checklist
+
+This revision targets a single synthetic sandbox. The phase includes tenant design only. It does not authorize production use, database migrations, paid calls, Git pushes, or automatic business actions.
+
+## Signals and product details
+
+- Unit sales falling by at least 20% between two complete three-day windows trigger a review at priority 75. A decline is not proof of weaker demand.
+- Below three days of stock at the latest three-day average, priority 80 prompts a lead-time review. The existing absolute low-stock rule takes precedence so the same product gets only one stock warning. No positive growth alert on incomplete records or when a scale check fails.
+- Score details show retained observation dates, three previous and three recent daily unit counts, weights and point values. Days of stock are an estimate. A missing recent rate yields unknown coverage. Rules are provisional. Customer validation and category calibration remain open.
+- The strategies endpoint returns three static review templates. It does not persist decisions or expose a shared mutable strategy library. The product screen keeps the existing visual language with expandable details. Narrow screens use wrapping navigation and local table scrolling.
+
+## Tenant isolation design for Phase 9
+
+Current User roles and plans only control features. Shop is not an ownership boundary. Business queries still read a shared dataset. Never onboard two businesses or connect customer stores in this version.
+
+1. Introduce Organization and Membership(user_id, organization_id, role, active). Resolve authenticated membership on the server for each request. Require an active shop belonging to that organization. Reject missing or ambiguous scope. Never infer ownership from a plan, domain, email or request parameter.
+2. Require organization_id on Shop and shop_id on Product, Order, MarketingMetric, Cost, ProductScore, Recommendation, DailyReport and all snapshots. Constrain external IDs by shop. Use composite foreign keys on OrderItem to enforce that order and product share its shop. Constrain all child records similarly. Store shop credentials separately and encrypt them.
+3. Require a verified scope in repositories before reading or aggregating finance, sales, product or report data. Scope signals, strategy state, exports, caches, queues, background jobs and audit records. Deny cross-shop object references without revealing existence. No implicit admin bypass. Require explicit, time-limited, audited support grants. Consider PostgreSQL row-level security as defense in depth.
+4. Only after migration approval, rehearse a backup and restore, assign ownership using an audited mapping, quarantine uncertain rows, validate counts and totals per shop, then enforce constraints. Never assign historical rows to the first user automatically. Stop rollout on mismatches and recover from the verified backup.
+5. Release gate with two synthetic organizations, multiple shops, shared external IDs and revoked memberships. Prove that list, detail, aggregation, import, reports, cache, jobs and export never cross boundaries. Test missing scope, wrong shop, stale sessions and admin grants. These isolation checks remain future work.
+
+## Acceptance checks
+
+Follow README.md in an isolated environment. Run python -m unittest discover -s tests -v and npm run build in frontend. Confirm Starter sees only Overview and cannot call detailed analytics. With synthetic Pro data, inspect score disclosure, missing inputs, signals, product search, sales totals and report parity. Only a permitted development super admin can seed an empty sandbox. Check narrow viewports and keyboard navigation. Deployment and authenticated production behavior require separate verification.
+
+# Phase 2B — Phoenix Score V1
+
+backend/product_engine.py computes an internal 0–100 screening score. It uses six completed server calendar days, exactly one daily snapshot per product per day. Compare the last three with the first three. Today's partial data is excluded from scoring. With shorter histories a descriptive trend may include today but both scores stay unavailable. A missing or invalid unit margin, negative inventory, duplicated or missing days, negative units or a nonpositive baseline also prevent scoring. Inventory defaults to zero in the existing model, so missing inventory must be distinguished upstream.
+
+| Component | Weight | Calculation clipped to 0–100 |
+| --- | ---: | --- |
+| Unit margin | 35% | Twice the percentage margin before shipping, ads and overhead |
+| Growth | 25% | 50 plus the percentage change in units |
+| Demand frequency | 15% | Percentage of recent days with positive unit sales |
+| Stability | 15% | 100 divided by one plus the population coefficient of variation in recent daily units |
+| Stock coverage | 10% | 100 times inventory divided by seven times average recent daily units |
+
+Stability and stock coverage are zero for no recent sales. The weighted mean uses unrounded inputs and rounds once to one decimal. ScoreWeights accepts nonnegative integer percentages totaling 100. The provisional emphasis on unit margin and growth limits the effect of inventory alone. Demand and stability share a short sample and are correlated. No external market potential, category benchmarks, net profitability or calibrated probability is implied.
+
+SCALE requires at least 70 points, at least 15% unit margin, more than 10 units in stock, at least three days of coverage and growth above 10%. Below 45 points the legacy status is STOP / REPLACE. Other products remain WATCH. All labels require human review. The separate investment formula retains its provisional 60/40 growth and margin weights for eligible products. Reports still rank by investment score. Product API rows include score_details with dates, components, weights, unavailable_reasons and scale_blockers. Products shows the component scores, dates, weights, unit volumes, days of stock and review blockers. Tests live in tests/test_phoenix_score.py.
+
 # Phase 2B — Sales Intelligence
 
 GET /api/sales remains restricted to Pro and administrators. backend/sales_engine.py reads seven calendar dates ending today on the server. It uses stored timestamps without shop timezone conversion. Totals and average order value cover recorded EUR orders only. No orders on a date means unknown revenue. Missing orders cannot establish import completeness. Non-EUR orders or ambiguous demo sources suppress the summary.
@@ -17,7 +58,7 @@ Local work based on main at b9a7f089a7fcdef9b6c18c6bc3e738009f5f9073. No schema 
 ## Decisions
 
 - Starter receives period, revenue, orders, profit, profit margin and total costs on Overview. Only Pro, admin and super_admin receive the detailed modules. This is a provisional entitlement boundary. Dashboard access does not confer tenant isolation.
-- Analytics read product scores without persisting them. Growth compares two equally sized windows of recent snapshots, discarding the oldest extra observation. This assumes regular sampling. Insufficient history or a nonpositive baseline yields an unknown trend and scores. Zero price yields unknown margin. Existing score weights remain provisional.
+- Analytics read product scores without persisting them. See Phoenix Score V1 for the current snapshot windows. Insufficient history or a nonpositive baseline yields an unknown trend and scores. Zero price yields unknown margin. Existing score weights remain provisional.
 - For every calendar day, product snapshots, operating costs and marketing must each have explicit coverage. Null or unconfirmed costs invalidate their totals and profit. Explicit zero is valid. Margin requires positive revenue. Coverage cannot prove all charges have been imported.
 - Demo initialization rejects nonempty business tables with HTTP 409. It never repairs existing rows. The scheduler no longer seeds. Daily synthetic order totals reconcile with item snapshots. DEMO-prefixed product or order IDs keep the demo warning visible after the switch is disabled. Never mix real and synthetic data.
 - Hardcoded market examples are limited to development demo mode and excluded from live opportunity signals. Elsewhere the API reports UNKNOWN. Sales now uses the seven-day aggregation described above.
@@ -34,6 +75,6 @@ The dashboard and daily report expose an intelligence object with a version, sou
 
 backend/intelligence.py is the rule source. Priorities are provisional review order, not probabilities or estimates of financial impact. Loss or unsupported currencies rank at 100, nonpositive stock at 95, missing cost coverage at 90, low unit margin at 85, low inventory at 70, incomplete product information at 55, growth at 35 and positive profitability at 20. Ties use rule and product ID. Identical rule IDs collapse within an analysis. No cross-session notification state is stored.
 
-Thresholds retain the original UI cutoffs. Stock at or below 10 units and unit margin below 15 percent block positive growth advice. Growth must exceed 10 percent. A positive result with margin at least 20 percent can trigger a finance highlight. These rules use rounded engine outputs. Product comparisons use the latest available equal snapshot windows, independent of the financial period. Irregular sampling and missing costs limit interpretation. Orders outside EUR suppress revenue and profit until currency conversion is available. The score formulas remain unchanged.
+Thresholds retain the original UI cutoffs. Stock at or below 10 units and unit margin below 15 percent block positive growth advice. Growth must exceed 10 percent. A positive result with margin at least 20 percent can trigger a finance highlight. Signals use the reported percentages and also respect the raw score blockers. Product comparisons use the latest available equal snapshot windows, independent of the financial period. Irregular sampling and missing costs limit interpretation. Orders outside EUR suppress revenue and profit until currency conversion is available. Phoenix Score V1 supersedes the earlier product formula.
 
 Business data is still global. Use isolated synthetic data only. V1 does not resolve tenant isolation, consent, forecasts or historical point-in-time reporting.
