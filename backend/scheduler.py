@@ -1,8 +1,6 @@
 import asyncio
 
 from backend.database import SessionLocal
-from backend.demo import seed_demo_data
-from backend.product_engine import calculate_product_scores
 from backend.reports import generate_daily_report
 
 
@@ -28,20 +26,9 @@ class PhoenixScheduler:
 
         try:
 
-            seed_demo_data(db)
-
-            products = calculate_product_scores(
-                db
-            )
-
-            report = generate_daily_report(
-                db
-            )
-
+            report = generate_daily_report(db)
             return {
-                "products_analyzed": len(
-                    products
-                ),
+                "products_analyzed": len(report["products"]),
                 "report": report,
             }
 
