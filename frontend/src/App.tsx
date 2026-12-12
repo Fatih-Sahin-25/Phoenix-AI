@@ -1,3 +1,5 @@
+import Workspace from "./Workspace";
+import worldAtlas from "world-atlas/countries-110m.json";
 import Overview from "./Overview";
 import {
   useEffect,
@@ -62,8 +64,7 @@ type Page =
   | "Strategies"
   | "Reports";
 
-const GEO_URL =
-  "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+const GEO_URL = worldAtlas;
 
 function money(value: number | null | undefined) {
   if (value == null) {
@@ -899,15 +900,13 @@ function App() {
         )}
 
 
-        {activePage ===
-          "Market Intelligence" && (
-          <MarketIntelligencePage
-            data={marketData}
-            loading={loading}
-            refresh={refresh}
-          />
-        )}
+        {hasProAccess && <Workspace key={user.id} user={user.id} page={activePage} dashboard={data} />}
 
+        {activePage === "Market Intelligence" && marketData?.mode === "DEMO" &&
+          <details className="lab panel">
+            <summary>Synthetic market examples · unrelated to recorded destinations</summary>
+            <MarketIntelligencePage data={marketData} loading={loading} refresh={refresh} />
+          </details>}
 
         {activePage ===
           "Products" && (
@@ -937,17 +936,6 @@ function App() {
             finance={finance}
             loading={loading}
             refresh={refresh}
-          />
-        )}
-
-
-        {activePage ===
-          "Strategies" && (
-          <ComingSoon
-            title="Strategies"
-            icon={
-              <Target size={34} />
-            }
           />
         )}
 
@@ -3834,45 +3822,6 @@ function ReportsPage({
         </span>
       </div>
     </div>
-  );
-}
-
-
-/* ========================================================= */
-/* COMING SOON */
-/* ========================================================= */
-
-function ComingSoon({
-  title,
-  icon,
-}: {
-  title: string;
-  icon: ReactNode;
-}) {
-  return (
-    <section className="coming-soon">
-      <div className="coming-icon">
-        {icon}
-      </div>
-
-      <p className="eyebrow">
-        PHOENIX AI
-      </p>
-
-      <h2>
-        {title}
-      </h2>
-
-      <p>
-        This Phoenix module is
-        currently under active
-        development.
-      </p>
-
-      <span>
-        Coming soon
-      </span>
-    </section>
   );
 }
 
