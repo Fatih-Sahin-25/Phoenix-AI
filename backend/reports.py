@@ -2,6 +2,8 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from backend.demo import data_mode
+from backend.intelligence import analyze
 from backend.finance_engine import calculate_finances
 from backend.product_engine import calculate_product_scores
 
@@ -9,11 +11,13 @@ from backend.product_engine import calculate_product_scores
 def generate_daily_report(
     db: Session,
     report_date: date | None = None,
+    *,
+    finance: dict | None = None,
 ):
     if report_date is None:
         report_date = date.today()
 
-    finance = calculate_finances(
+    finance = finance or calculate_finances(
         db,
         start_date=report_date,
         end_date=report_date,
@@ -23,9 +27,9 @@ def generate_daily_report(
 
     ranked_products = sorted(
         products,
-        key=lambda product: product.get(
-            "investment_score",
-            0,
+        key=lambda product: (
+            product["investment_score"] is not None,
+            product["investment_score"] or 0,
         ),
         reverse=True,
     )
@@ -61,37 +65,18 @@ def generate_daily_report(
 
     lines.append("")
     lines.append("BUSINESS")
-    lines.append(
-        f"Revenue: "
-        f"{finance['revenue']['value']:.2f}"
-    )
+    revenue = finance["revenue"]["value"]
+    lines.append(f"Revenue: {revenue:.2f}" if revenue is not None else "Revenue: DATA REQUIRED")
 
     lines.append(
         f"Orders: "
         f"{finance['orders']['value']}"
     )
 
-    if finance["profit"]["state"] == "KNOWN":
-
-        lines.append(
-            f"Profit: "
-            f"{finance['profit']['value']:.2f}"
-        )
-
-        lines.append(
-            f"Profit Margin: "
-            f"{finance['profit_margin']['value']:.2f}%"
-        )
-
-    else:
-
-        lines.append(
-            "Profit: DATA REQUIRED"
-        )
-
-        lines.append(
-            "Profit Margin: DATA REQUIRED"
-        )
+    for name, label, suffix in (("profit", "Profit", ""), ("profit_margin", "Profit Margin", "%")):
+        value = finance[name]["value"]
+        display = f"{value:.2f}{suffix}" if value is not None else "DATA REQUIRED"
+        lines.append(f"{label}: {display}")
 
     lines.append("")
     lines.append("TOP PRODUCTS")
@@ -119,11 +104,9 @@ def generate_daily_report(
 
         for product in watch_products[:5]:
 
-            lines.append(
-                f"- {product['product']} "
-                f"(Phoenix Score "
-                f"{product['phoenix_score']})"
-            )
+            score = product["phoenix_score"]
+            detail = f"Phoenix Score {score}" if score is not None else "DATA REQUIRED"
+            lines.append(f"- {product['product']} ({detail})")
 
     else:
 
@@ -187,22 +170,12 @@ def generate_daily_report(
         "PHOENIX RECOMMENDATIONS"
     )
 
-    if ranked_products:
-
-        best = ranked_products[0]
-
-        lines.append(
-            f"Investigate "
-            f"{best['product']} next. "
-            f"Investment Score: "
-            f"{best.get('investment_score', 0)}"
-        )
-
-    else:
-
-        lines.append(
-            "Not enough data."
-        )
+    mode = data_mode(db)
+    intelligence = analyze(finance, ranked_products, mode)
+    for signal in intelligence["signals"][:5]:
+        lines.append(f"[{signal['level']}] {signal['title']}: {signal['body']} {signal['review']}")
+    if not intelligence["signals"]:
+        lines.append("No rules triggered.")
 
     lines.append("")
     lines.append("ALERTS")
@@ -214,16 +187,16 @@ def generate_daily_report(
             "further investigation."
         )
 
+    elif not ranked_products or any(p["phoenix_score"] is None for p in ranked_products):
+        lines.append("Product risk assessment incomplete.")
     else:
-
-        lines.append(
-            "No critical problems detected."
-        )
+        lines.append("No critical product signals detected.")
 
     return {
         "date": report_date.isoformat(),
         "finance": finance,
         "products": ranked_products,
         "report": "\n".join(lines),
-        "mode": "DEMO MODE",
+        "mode": mode,
+        "intelligence": intelligence,
     }
