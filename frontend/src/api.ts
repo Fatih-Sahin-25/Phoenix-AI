@@ -153,7 +153,7 @@ function authRequestInit(
 }
 
 
-async function authRequest<T>(
+export async function authRequest<T>(
   path: string,
   options?: RequestInit
 ): Promise<T> {
