@@ -1,0 +1,238 @@
+"""Regression tests using only synthetic data and disposable SQLite databases."""
+import asyncio
+import importlib.util
+import os
+import secrets
+import unittest
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+# main creates tables at import time. Never let the test runner open a configured DB.
+with patch.dict(os.environ, DATABASE_URL="sqlite://", ENVIRONMENT="test",
+                JWT_SECRET_KEY=secrets.token_urlsafe(48), DEMO_MODE="false"):
+    from backend.ai import DemoAIProvider
+    from backend.recommendations import build_recommendations
+    from backend.auth import create_access_token
+    from backend.config import Settings, settings
+    from backend.database import Base, get_db
+    from backend.finance_engine import calculate_finances
+    from backend.main import app
+    from backend.models import Cost, MarketingMetric, Order, Product, ProductSnapshot, User
+    from backend.product_engine import calculate_product_scores
+
+
+class StabilityTests(unittest.TestCase):
+    def setUp(self):
+        engine = create_engine("sqlite://", poolclass=StaticPool,
+                               connect_args={"check_same_thread": False})
+        self.addCleanup(engine.dispose)
+        Base.metadata.create_all(engine)
+        self.sessions = sessionmaker(bind=engine, autoflush=False)
+        self.db = self.sessions()
+        self.addCleanup(self.db.close)
+
+        def session():
+            with self.sessions() as db:
+                yield db
+
+        app.dependency_overrides[get_db] = session
+        self.addCleanup(app.dependency_overrides.pop, get_db)
+        options = {"use_uvloop": True} if importlib.util.find_spec("uvloop") else {}
+        self.client = TestClient(app, backend_options=options)
+        self.addCleanup(self.client.close)
+        for i, plan in enumerate(["Starter", "Pro", "Pro"], 1):
+            self.db.add(User(id=i, username=f"test{i}", password_hash="unused",
+                             role="super_admin" if i == 3 else "user", plan=plan))
+        self.db.commit()
+        self.today = date.today()
+
+    def request(self, path, user=2, method="GET"):
+        return self.client.request(method, "/api/" + path, headers={
+            "Authorization": "Bearer " + create_access_token(user)
+        })
+
+    def product(self, units=(), price=10, cost=2):
+        product = Product(title="Sample", external_id="sample", price=price, unit_cost=cost)
+        self.db.add(product)
+        self.db.flush()
+        for i, quantity in enumerate(units):
+            day = self.today - timedelta(days=len(units) - 1 - i)
+            self.db.add(ProductSnapshot(product_id=product.id, units_sold=quantity,
+                                       cost=cost, captured_at=datetime.combine(day, datetime.min.time())))
+        self.db.commit()
+        return product
+
+    def test_jwt_production(self):
+        with patch.dict(os.environ, {}, clear=True):
+            for key in (None, "short", " " * 40):
+                with self.subTest(key_present=key is not None), self.assertRaises(ValidationError):
+                    Settings(_env_file=None, environment="production",
+                             **({"jwt_secret_key": key} if key else {}))
+            Settings(_env_file=None, environment="production", jwt_secret_key=secrets.token_hex(32))
+
+    def test_seed_disabled_and_roles(self):
+        def seed(user):
+            return self.request("demo/seed", user, "POST").status_code
+
+        with patch.object(settings, "environment", "development"):
+            self.assertEqual(seed(3), 403)
+            with patch.object(settings, "demo_mode", True):
+                self.assertEqual(seed(1), 403)
+                self.assertEqual(seed(2), 403)
+                self.assertEqual(seed(3), 200)
+                self.assertEqual(seed(3), 409)
+                self.assertEqual(self.db.query(Order).count(), 21)
+                self.assertEqual(self.request("dashboard", 3).status_code, 200)
+
+    def test_seed_preserves_business_data(self):
+        shipping = Cost(day=self.today, category="shipping", amount=111, known=False)
+        self.db.add(shipping)
+        self.db.commit()
+        with patch.object(settings, "environment", "development"), patch.object(settings, "demo_mode", True):
+            response = self.request("demo/seed", 3, "POST")
+        self.assertEqual(response.status_code, 409)
+        self.db.refresh(shipping)
+        self.assertEqual((shipping.amount, shipping.known), (111, False))
+        self.assertEqual(self.db.query(Product).count(), 0)
+
+    def test_starter_overview(self):
+        self.assertEqual(self.client.get("/api/dashboard").status_code, 401)
+        self.assertEqual(self.request("finance", 1).status_code, 403)
+        data = self.request("dashboard", 1).json()
+        self.assertIn("revenue", data["finance"])
+        self.assertNotIn("product_cost", data["finance"])
+        for module in ("products", "daily_report", "market_intelligence"):
+            self.assertNotIn(module, data)
+        self.assertIn("daily_report", self.request("dashboard").json())
+
+    def test_missing_history(self):
+        self.product()
+        data = self.request("dashboard").json()
+        self.assertIsNone(data["products"][0]["phoenix_score"])
+        self.assertNotIn("Investigate Sample", data["daily_report"]["report"])
+
+    def test_constant_sales_and_no_writes(self):
+        p = self.product([1] * 7)
+        self.assertEqual(calculate_product_scores(self.db)[0]["growth_percent"], 0)
+        self.db.refresh(p)
+        self.assertEqual(p.phoenix_score, 0)
+        self.assertFalse(self.db.dirty)
+
+    def test_zero_price(self):
+        self.product([1, 2], price=0)
+        item = calculate_product_scores(self.db)[0]
+        self.assertIsNone(item["margin_percent"])
+        self.assertFalse(item["data_available"]["margin"])
+        self.assertEqual(item["growth_percent"], 100)
+
+    def test_no_growth_baseline(self):
+        self.product([0, 3])
+        self.assertIsNone(calculate_product_scores(self.db)[0]["growth_percent"])
+
+    def test_cost_coverage(self):
+        self.db.add(Order(external_id="one", total=100))
+        self.db.commit()
+        missing = calculate_finances(self.db)
+        self.assertEqual(missing["profit"], {"value": None, "state": "UNKNOWN"})
+        self.assertIsNone(missing["marketing_spend"]["value"])
+        self.assertEqual(len(missing["data_quality"]["missing"]), 3)
+        self.product([1], cost=12)
+        self.db.add(Cost(day=self.today, category="shipping", amount=8, known=True))
+        self.db.add(MarketingMetric(day=self.today, source="sample", spend=0, known=True))
+        self.db.commit()
+        complete = calculate_finances(self.db)
+        self.assertEqual(complete["profit"]["value"], 80)
+        self.assertEqual(complete["profit_margin"]["value"], 80)
+        self.db.add(Cost(day=self.today, category="fees", amount=5, known=False))
+        self.db.commit()
+        partial = calculate_finances(self.db)
+        self.assertIsNone(partial["other_costs"]["value"])
+        self.assertIsNone(partial["profit"]["value"])
+
+    def test_zero_revenue_report(self):
+        self.product([1])
+        self.db.add(Cost(day=self.today, category="shipping", amount=0, known=True))
+        self.db.add(MarketingMetric(day=self.today, source="sample", spend=0, known=True))
+        self.db.commit()
+        report = self.request("report/daily").json()
+        self.assertIsNone(report["finance"]["profit_margin"]["value"])
+        self.assertIn("Profit Margin: DATA REQUIRED", report["report"])
+
+    def test_partial_period(self):
+        self.product([1])
+        self.db.add(MarketingMetric(day=self.today, source="sample", spend=0, known=True))
+        self.db.add(Cost(day=self.today, category="shipping", amount=0, known=True))
+        self.db.commit()
+        data = calculate_finances(self.db, self.today - timedelta(days=1), self.today)
+        self.assertEqual(len(data["data_quality"]["missing"]), 3)
+        self.assertIsNone(data["profit"]["value"])
+
+    def test_unscored_products_skipped(self):
+        products = [{"product": "New", "investment_score": None},
+                    {"product": "Existing", "investment_score": 0}]
+        self.assertEqual(len(build_recommendations(products)), 1)
+        result = asyncio.run(DemoAIProvider().analyze("", {"products": products}))
+        self.assertIn("Existing", result)
+
+    def test_development_only(self):
+        with patch.object(settings, "environment", "production"), patch.object(settings, "demo_mode", True):
+            self.assertEqual(self.request("demo/seed", 3, "POST").status_code, 403)
+            data = self.request("dashboard", 3).json()
+            self.assertFalse(data["system"]["can_seed_demo"])
+            self.assertEqual(data["market_intelligence"]["countries"], [])
+
+    def test_demo_totals_and_origin(self):
+        with patch.object(settings, "environment", "development"), patch.object(settings, "demo_mode", True):
+            self.assertTrue(self.request("dashboard", 3).json()["system"]["can_seed_demo"])
+            self.assertEqual(self.request("demo/seed", 3, "POST").status_code, 200)
+            data = self.request("dashboard", 3).json()
+            self.assertFalse(data["system"]["can_seed_demo"])
+            self.assertEqual(data["market_intelligence"]["mode"], "DEMO")
+            self.assertEqual(data["finance"]["profit"]["value"], 74.5)
+            for offset in range(7):
+                day = self.today - timedelta(days=offset)
+                expected = sum(row.revenue for row in self.db.query(ProductSnapshot)
+                               if row.captured_at.date() == day)
+                self.assertAlmostEqual(calculate_finances(self.db, day, day)["revenue"]["value"], expected)
+
+    def test_null_snapshot_cost(self):
+        self.product([1], cost=None)
+        self.db.add(Cost(day=self.today, category="shipping", amount=0, known=True))
+        self.db.add(MarketingMetric(day=self.today, source="sample", spend=0, known=True))
+        self.db.commit()
+        data = calculate_finances(self.db)
+        self.assertEqual(data["data_quality"]["missing"], ["product_cost"])
+        self.assertIsNone(data["profit"]["value"])
+
+    def test_seeded_data_stays_labeled(self):
+        self.db.add(Order(external_id="DEMO-ORDER-0", total=1))
+        self.db.commit()
+        data = self.request("dashboard").json()
+        self.assertEqual(data["system"]["mode"], "DEMO MODE")
+        self.assertEqual(data["daily_report"]["mode"], "DEMO MODE")
+
+    def test_engine_entitlements_and_report_parity(self):
+        self.product([1, 2])
+        starter = self.request("dashboard", 1).json()["intelligence"]
+        self.assertNotIn("Sample", str(starter))
+        self.assertEqual(starter["signals"][0]["evidence"]["missing"], [])
+        pro = self.request("dashboard").json()
+        self.assertIn("Sample", str(pro["intelligence"]))
+        self.assertEqual(pro["intelligence"], self.request("report/daily").json()["intelligence"])
+        self.assertTrue(pro["intelligence"]["read_only"])
+
+    def test_currency_guard(self):
+        for code in ("EUR", "USD"):
+            self.db.add(Order(external_id=code, total=100, currency=code))
+        self.db.commit()
+        data = self.request("dashboard").json()
+        self.assertIsNone(data["finance"]["revenue"]["value"])
+        self.assertIsNone(data["finance"]["profit"]["value"])
+        self.assertEqual(data["intelligence"]["signals"][0]["rule"], "currency")
+        self.assertNotIn("USD", str(self.request("dashboard", 1).json()))
