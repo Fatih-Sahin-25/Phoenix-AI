@@ -22,6 +22,7 @@ with patch.dict(os.environ, DATABASE_URL="sqlite://", ENVIRONMENT="test",
     from backend.config import Settings, settings
     from backend.database import Base, get_db
     from backend.finance_engine import calculate_finances
+    from backend.overview import build_overview
     from backend.main import app
     from backend.models import Cost, MarketingMetric, Order, OrderItem, Product, ProductSnapshot, User
     from backend.product_engine import calculate_product_scores
@@ -415,3 +416,129 @@ class StabilityTests(unittest.TestCase):
         self.db.get(User, 2).is_active = False
         self.db.commit()
         self.assertIn(self.request("dashboard").status_code, (401, 403))
+
+    def history(self, days, *, amount=100, expense=80):
+        product = self.product()
+        for offset in range(1, days + 1):
+            day = self.today - timedelta(days=offset)
+            self.sales_order(f"order-{offset}", offset, amount)
+            self.db.add(ProductSnapshot(product_id=product.id, cost=expense,
+                                        captured_at=datetime.combine(day, datetime.min.time())))
+            self.db.add(Cost(day=day, category="other", amount=0, known=True))
+            self.db.add(MarketingMetric(day=day, source="sample", spend=0, known=True))
+        self.db.commit()
+        return product
+
+    def windows(self):
+        return build_overview(self.db, today=self.today, detailed=True)["windows"]
+
+    def test_overview_empty(self):
+        result = self.request("dashboard").json()["overview"]
+        self.assertEqual(len(result["windows"]), 6)
+        for window in result["windows"].values():
+            self.assertIsNone(window["health"])
+            self.assertIsNone(window["current"]["revenue"])
+            self.assertEqual(window["signals"][0]["id"], "coverage")
+            self.assertEqual(window["covered"], 0)
+
+    def test_overview_boundaries_and_constant_health(self):
+        self.history(180)
+        self.sales_order("today", 0, 400)
+        self.sales_order("too-old", 181, 400)
+        self.sales_order("tomorrow", -1, 400)
+        self.db.commit()
+        windows = self.windows()
+        for size in (7, 30, 90):
+            w = windows[f"{size}-closed"]
+            self.assertEqual(w["health"]["value"], 100)
+            self.assertEqual(w["current"]["revenue"], 100 * size)
+            self.assertEqual(w["previous"]["revenue"], 100 * size)
+            self.assertEqual(w["changes"]["profit"], 0)
+            self.assertEqual(w["end"], (self.today - timedelta(days=1)).isoformat())
+            self.assertEqual(windows[f"{size}-live"]["current"]["revenue"], 100 * size + 300)
+
+    def test_overview_demo_coverage_and_roles(self):
+        with patch.object(settings, "environment", "development"), patch.object(settings, "demo_mode", True):
+            self.assertEqual(self.request("demo/seed", 3, "POST").status_code, 200)
+            result = self.request("dashboard", 1).json()
+            self.assertEqual(result["intelligence"]["source"], "DEMO")
+            starter = result["overview"]
+            self.assertNotIn("marketing_spend", str(starter))
+            self.assertNotIn("product_cost", str(starter))
+            self.assertEqual(starter["windows"]["7-live"]["current"]["orders"], 21)
+            self.assertEqual(starter["windows"]["7-live"]["covered"], 7)
+            self.assertIsNone(starter["windows"]["7-live"]["changes"]["revenue"])
+            self.assertIsNone(starter["windows"]["30-live"]["health"])
+            self.assertEqual(starter["windows"]["7-closed"]["covered"], 6)
+
+    def test_overview_margin_loss_and_priority(self):
+        self.history(14)
+        for order in self.db.query(Order):
+            if (self.today - order.created_at.date()).days <= 7:
+                order.total = 75
+        self.db.commit()
+        w = self.windows()["7-closed"]
+        self.assertEqual(w["current"]["profit"], -35)
+        self.assertEqual(w["changes"]["profit"], -175)
+        self.assertIn("down 175,00 €", w["summary"])
+        self.assertEqual(w["changes"]["profit_margin"], -26.67)
+        self.assertEqual(w["changes"]["revenue"], -25)
+        self.assertEqual([s["id"] for s in w["signals"]], ["period_loss", "margin_drop", "revenue_drop"])
+        self.assertEqual(w["health"]["value"], 20)
+
+    def test_overview_no_growth_from_zero(self):
+        self.history(14, amount=0, expense=0)
+        w = self.windows()["7-closed"]
+        self.assertEqual(w["current"]["profit"], 0)
+        self.assertIsNone(w["changes"]["revenue"])
+        self.assertIsNone(w["health"])
+
+    def test_overview_unknown_costs_preserve_orders(self):
+        self.history(7)
+        self.db.query(MarketingMetric).first().known = False
+        self.db.commit()
+        w = self.windows()["7-closed"]
+        self.assertEqual(w["current"]["orders"], 7)
+        self.assertEqual(w["covered"], 6)
+        self.assertIsNone(w["current"]["profit"])
+        self.assertIsNone(w["health"])
+
+    def test_overview_duplicate_snapshot(self):
+        product = self.history(7)
+        self.db.add(ProductSnapshot(product_id=product.id, cost=0, captured_at=datetime.combine(
+            self.today - timedelta(days=1), datetime.min.time())))
+        self.db.commit()
+        w = self.windows()["7-closed"]
+        self.assertIsNone(w["health"])
+        self.assertIsNone(w["current"]["total_costs"])
+
+    def test_overview_unsupported_currency(self):
+        self.history(7)
+        self.db.query(Order).first().currency = "USD"
+        self.db.commit()
+        w = self.windows()["7-closed"]
+        self.assertIsNone(w["current"]["revenue"])
+        self.assertIsNone(w["health"])
+        self.assertEqual(w["current"]["orders"], 7)
+
+    def test_overview_closed_growth_only(self):
+        self.history(14)
+        for order in self.db.query(Order):
+            if (self.today - order.created_at.date()).days <= 7:
+                order.total = 115
+        self.db.commit()
+        self.assertIn("revenue_gain", [s["id"] for s in self.windows()["7-closed"]["signals"]])
+        self.assertNotIn("revenue_gain", [s["id"] for s in self.windows()["7-live"]["signals"]])
+
+    def test_overview_bounded_queries(self):
+        from sqlalchemy import event
+        self.history(14)
+        calls = []
+        engine = self.db.get_bind()
+        def record(conn, cursor, statement, params, context, many):
+            calls.append(statement)
+        event.listen(engine, "before_cursor_execute", record)
+        self.addCleanup(event.remove, engine, "before_cursor_execute", record)
+        self.windows()
+        self.assertEqual(len(calls), 4)
+        self.assertTrue(all(c.lstrip().startswith("SELECT") for c in calls))
