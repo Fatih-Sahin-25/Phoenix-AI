@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.config import settings
+from backend.advisor import Context, Scenario, analyze_workspace, scenario
 from backend.database import get_db
 from backend.demo import data_mode, has_business_data, seed_demo_data
 from backend.intelligence import analyze
@@ -846,3 +847,15 @@ def dashboard(
         "intelligence": report["intelligence"],
         "market_intelligence": market_intelligence(db=db, current_user=current_user),
     }
+
+
+@router.post("/analysis")
+def analysis(profile: Context, db: Session = Depends(get_db),
+             current_user: User = Depends(require_pro_or_admin)):
+    """POST carries a transient profile. No data is persisted."""
+    return analyze_workspace(db, profile)
+
+
+@router.post("/scenario")
+def finance_scenario(inputs: Scenario, current_user: User = Depends(require_pro_or_admin)):
+    return scenario(inputs)
