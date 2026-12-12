@@ -23,7 +23,7 @@ with patch.dict(os.environ, DATABASE_URL="sqlite://", ENVIRONMENT="test",
     from backend.database import Base, get_db
     from backend.finance_engine import calculate_finances
     from backend.main import app
-    from backend.models import Cost, MarketingMetric, Order, Product, ProductSnapshot, User
+    from backend.models import Cost, MarketingMetric, Order, OrderItem, Product, ProductSnapshot, User
     from backend.product_engine import calculate_product_scores
 
 
@@ -266,3 +266,72 @@ class StabilityTests(unittest.TestCase):
         self.db.commit()
         data = calculate_finances(self.db, self.today, self.today)
         self.assertEqual(data["revenue"]["value"], -1.01)
+
+    def sales_order(self, key, days_ago, total, currency="EUR"):
+        order = Order(external_id=key, total=total, currency=currency,
+                      created_at=datetime.combine(self.today - timedelta(days=days_ago),
+                                                  datetime.min.time()))
+        self.db.add(order)
+        self.db.flush()
+        return order
+
+    def test_sales_access_and_empty_window(self):
+        self.assertEqual(self.request("sales", 1).status_code, 403)
+        self.assertIn(self.client.get("/api/sales").status_code, (401, 403))
+        self.sales_order("old", 7, 100)
+        self.sales_order("future", -1, 200)
+        self.db.commit()
+        data = self.request("sales").json()
+        self.assertEqual(data["status"], "NO_ORDERS")
+        self.assertIsNone(data["summary"])
+
+    def test_sales_window_and_average(self):
+        for day in range(1, 7):
+            self.sales_order(str(day), day, 10)
+        self.sales_order("a", 0, 5)
+        self.sales_order("b", 0, 10)
+        self.db.commit()
+        data = self.request("sales").json()
+        self.assertEqual(len(data["daily_sales"]), 7)
+        self.assertEqual(data["daily_sales"][0]["date"], data["period"]["start"])
+        self.assertEqual(data["summary"], {
+            "today_orders": 2, "today_revenue": 15, "total_orders": 8,
+            "total_revenue": 75, "average_order_value": 9.38, "growth_percent": 50,
+        })
+        self.assertEqual(data["product_sales"], [])
+
+    def test_sales_gaps_and_currency(self):
+        self.sales_order("yesterday", 1, 0)
+        self.db.commit()
+        data = self.request("sales").json()
+        self.assertIsNone(data["summary"]["growth_percent"])
+        self.assertIsNone(data["summary"]["today_revenue"])
+        self.assertEqual(data["daily_sales"][-2]["revenue"], 0)
+        self.sales_order("foreign", 0, 10, "USD")
+        self.db.commit()
+        data = self.request("sales").json()
+        self.assertEqual(data["status"], "UNSUPPORTED_CURRENCY")
+        self.assertIsNone(data["summary"])
+
+    def test_sales_product_reconciliation(self):
+        product = self.product()
+        order = self.sales_order("item", 0, 10)
+        self.db.add(OrderItem(product_id=product.id, order_id=order.id,
+                              quantity=2, unit_price=5))
+        self.db.commit()
+        sales = self.request("sales").json()["product_sales"]
+        self.assertEqual(sales[0]["units_sold"], 2)
+        self.assertEqual(sales[0]["revenue"], 10)
+        order.total = 9
+        self.db.commit()
+        self.assertEqual(self.request("sales").json()["product_sales"], [])
+
+    def test_sales_demo(self):
+        with patch.object(settings, "environment", "development"), patch.object(settings, "demo_mode", True):
+            self.assertEqual(self.request("demo/seed", 3, "POST").status_code, 200)
+            data = self.request("sales").json()
+            self.assertEqual(data["mode"], "DEMO MODE")
+            self.assertEqual(data["summary"]["total_orders"], 21)
+            self.assertEqual(len(data["product_sales"]), 5)
+            self.assertAlmostEqual(sum(p["revenue"] for p in data["product_sales"]),
+                                   data["summary"]["total_revenue"])
