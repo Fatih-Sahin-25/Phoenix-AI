@@ -1,0 +1,80 @@
+/* Phoenix AI · Phase 8B */
+.app main .experience .health-dial {
+  position:relative; width:min(158px,100%); margin:14px auto;
+}
+.health-dial svg {display:block; width:100%; fill:none; stroke-width:8; transform:rotate(-90deg)}
+.health-dial div {position:absolute; inset:0; display:grid; place-content:center; text-align:center}
+.app .experience .health-dial strong {color:var(--text); margin:0; font-size:32px}
+.health-dial small {font-size:10px; letter-spacing:.14em; color:var(--muted)}
+.app .experience .p3-health > h2 {text-align:center}
+.app .experience .p3-kpis article {display:flex; flex-direction:column; gap:4px}
+.app .experience .p3-kpis article > span {color:var(--text-soft);font-weight:550}
+.app .experience .p3-kpis article strong {margin:6px 0}
+.app .experience .spark {width:100%; height:33px; margin-top:auto; padding-top:5px}
+.app main .experience .p3-chart.panel {background:linear-gradient(160deg,#17232b,#11171d);border-color:#30414d}
+.experience .p3-chart > svg {touch-action:pan-y;cursor:crosshair}
+.experience .p3-chart circle {transition:r .15s}
+.app .experience .p3-chart output {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.experience output small {flex-basis:100%;color:var(--warning)}
+.app .experience .phoenix-signal {border-inline-start:3px solid var(--warning);overflow-wrap:anywhere}
+.app .experience .phoenix-signal.risk {border-inline-start-color:var(--danger)}
+.app .experience .phoenix-signal.positive {border-inline-start-color:var(--positive)}
+.experience .phoenix-signal-content {min-width:0;flex:1}
+.experience .phoenix-signal-top {flex-wrap:wrap; gap:8px}
+.app .experience .phoenix-signal-top span {white-space:normal}
+.app .experience summary {min-height:42px}
+.app main .lab .product-deck {
+  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(178px,1fr);
+  overflow-x:auto; scroll-snap-type:x proximity; padding:6px 5px 13px;
+  gap:12px; max-width:100%;
+}
+.app main .lab .product-deck button {
+  display:flex; flex-direction:column; align-items:start; text-align:left;
+  justify-content:space-between; gap:10px; padding:17px; min-height:160px;
+  background:linear-gradient(140deg,#1d2933,#11161c); border:1px solid #34424c;
+  border-radius:17px; color:var(--text);scroll-snap-align:start;
+  white-space:normal;overflow-wrap:anywhere;
+}
+.app main .lab .product-deck button[aria-pressed=true] {
+  background:radial-gradient(ellipse at 100% 100%,#345439,#162420 80%);
+  border-color:var(--phoenix);color:var(--text);
+}
+.product-deck b {font-size:21px;letter-spacing:-.04em}
+.product-deck span {font-size:12px;color:var(--text-soft)}
+.app main .market-stage {
+  border-radius:18px; border:1px solid #314550; overflow:hidden;
+  background:radial-gradient(ellipse at center,#1b3338,#0b121b);
+}
+.market-stage svg {display:block;width:100%;height:auto}
+.market-stage path {transition:fill .25s}
+.market-readout {display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:17px}
+.market-readout strong {color:var(--phoenix)}
+.market-readout span {font-size:13px;color:var(--text-soft)}
+@media (prefers-reduced-motion:no-preference) {
+  .experience .health-arc {animation:healthFill .85s ease-out backwards}
+  .experience .flight {stroke-dasharray:1; animation:traceLine .8s ease-out backwards}
+  .app main .experience .p3-kpis article strong,
+  .app main .lab .lab-stats dd,
+  .app main .experience .phoenix-signal,
+  .app main .lab .lab-box,
+  .app main > .lab > .lab-columns,
+  .app main .lab .product-deck button {animation:liftIn .38s ease-out backwards}
+  .app main .lab .product-deck button:hover {transform:translateY(-2px)}
+}
+@keyframes healthFill {from {stroke-dasharray:0 100}}
+@keyframes traceLine {from {stroke-dashoffset:1}}
+@keyframes liftIn {from {opacity:0;transform:translateY(7px)}}
+@media(max-width:1100px){
+  .app .experience .p3-hero {grid-template-columns:minmax(0,1fr)}
+  .experience .p3-head {flex-wrap:wrap}
+  .app main .experience .p3-controls {display:flex;flex-wrap:wrap;gap:7px}
+  .app main .experience .p3-controls button {min-height:44px}
+  .app main .lab .lab-head {flex-wrap:wrap}
+}
+@media(max-width:600px){
+  .app .experience .p3-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app .experience .p3-kpis article strong {font-size:clamp(15px,4.2vw,20px)}
+  .app .experience .phoenix-signal {flex-wrap:wrap}
+  .app .experience .p3-chart text {font-size:18px}
+  .app .experience .p3-chart > svg {overflow:visible}
+}
