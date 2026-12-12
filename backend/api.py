@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -12,6 +12,7 @@ from backend.demo import data_mode, has_business_data, seed_demo_data
 from backend.intelligence import analyze
 from backend.finance_engine import calculate_finances
 from backend.product_engine import calculate_product_scores
+from backend.sales_engine import calculate_sales
 from backend.reports import generate_daily_report
 from backend.strategies import strategy_store
 from backend.models import User
@@ -579,35 +580,7 @@ def sales(
         require_pro_or_admin
     ),
 ):
-    today = date.today()
-
-    start_date = (
-        today - timedelta(days=6)
-    )
-
-    snapshots = []
-
-    for i in range(7):
-        current_date = (
-            start_date
-            + timedelta(days=i)
-        )
-
-        snapshots.append(
-            {
-                "date": current_date.isoformat(),
-                "revenue": 0,
-                "orders": 0,
-            }
-        )
-
-    return {
-        "period": {
-            "start": start_date.isoformat(),
-            "end": today.isoformat(),
-        },
-        "data": snapshots,
-    }
+    return calculate_sales(db, date.today())
 
 
 # =========================================================
