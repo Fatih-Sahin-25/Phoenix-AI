@@ -72,7 +72,7 @@ function money(value: number | null | undefined) {
   return new Intl.NumberFormat("de-DE", {
     style: "currency",
     currency: "EUR",
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 }
 
@@ -2392,6 +2392,8 @@ function SalesPage({
   const summary =
     salesData?.summary;
 
+  // Missing daily revenue stays unknown in labels. Only the chart maps it
+  // to a zero-height bar so the seven calendar dates stay aligned.
   const dailySales =
     salesData?.daily_sales ?? [];
 
@@ -2401,7 +2403,7 @@ function SalesPage({
   const maxRevenue =
     Math.max(
       ...dailySales.map(
-        (day) => day.revenue
+        (day) => day.revenue ?? 0
       ),
       1
     );
@@ -2432,8 +2434,13 @@ function SalesPage({
           </h2>
 
           <p>
-            No sales data is
-            available yet.
+            {salesData?.status === "UNSUPPORTED_CURRENCY"
+              ? "Revenue is unavailable because the period includes non-EUR orders."
+              : salesData?.status === "AMBIGUOUS_SOURCE"
+                ? "Check the demo configuration and order sources before comparing sales."
+                : salesData?.status === "NO_ORDERS"
+                  ? "No orders recorded in the last seven days."
+                  : "Sales data is unavailable."}
           </p>
 
 
@@ -2509,7 +2516,7 @@ function SalesPage({
         />
 
         <SalesCard
-          title="Sales Growth"
+          title="Today vs. 6-day average"
           value={
             summary?.growth_percent !=
             null
@@ -2553,6 +2560,10 @@ function SalesPage({
           </div>
 
           <div>
+            <span>Average Order Value</span>
+            <strong>{money(summary.average_order_value)}</strong>
+          </div>
+          <div>
             <span>
               Best Product
             </span>
@@ -2592,11 +2603,7 @@ function SalesPage({
             </h2>
 
             <p className="panel-description">
-              Phoenix compares
-              daily revenue and
-              order volume across
-              the current reporting
-              period.
+              Recorded orders only. A dash means no orders were recorded that day. Today is still in progress.
             </p>
           </div>
 
@@ -2608,8 +2615,8 @@ function SalesPage({
             (day) => {
               const height =
                 Math.max(
-                  8,
-                  (day.revenue /
+                  0,
+                  ((day.revenue ?? 0) /
                     maxRevenue) *
                     100
                 );
@@ -2721,9 +2728,7 @@ function SalesPage({
               return (
                 <div
                   className="row"
-                  key={
-                    product.product
-                  }
+                  key={product.product_id}
                 >
                   <strong>
                     {index === 0
@@ -2793,23 +2798,19 @@ function SalesPage({
 
             <div>
               <strong>
-                {summary?.growth_percent !=
-                  null &&
-                summary.growth_percent >
-                  0
-                  ? "Positive sales momentum"
-                  : "Sales require attention"}
+                {summary.growth_percent == null
+                  ? "Comparison unavailable"
+                  : summary.growth_percent > 0
+                    ? "Above the daily average"
+                    : summary.growth_percent < 0
+                      ? "Below the daily average"
+                      : "In line with the daily average"}
               </strong>
 
               <p>
-                {summary?.growth_percent !=
-                  null &&
-                summary.growth_percent >
-                  0
-                  ? `Today's revenue is ${summary.growth_percent.toFixed(
-                      1
-                    )}% above the previous-period average.`
-                  : "Phoenix is not detecting strong positive sales momentum in the current period."}
+                {summary.growth_percent == null
+                  ? "A comparison needs orders on all seven days and a positive baseline."
+                  : "Today so far compared with average daily revenue over the previous six days. This is a partial-day comparison."}
               </p>
             </div>
           </div>
@@ -2859,8 +2860,7 @@ function SalesPage({
             </div>
           ) : (
             <div className="empty">
-              No product sales
-              available.
+              No reconciled product breakdown available.
             </div>
           )}
         </div>
