@@ -1,3 +1,53 @@
+# Phases 4–8 — Integrated prototype
+
+Baseline 4463c578fe9e8556c6971c03c573b4ea427c6563. No new dependencies or database migrations. Keep the existing synthetic-only release gate. The database is shared, so plan checks and the memory file's owner check cannot isolate organizations.
+
+## Integration contract
+
+- POST /api/analysis accepts a transient Context for Pro and administrators. POST /api/scenario validates a hypothetical EUR period for the same roles. Both routes are read-only. The client sends a structured body so preferences do not appear in query strings. Do not log bodies. Abort stale requests on session and filter changes.
+- Workspace.tsx keeps one review across detail pages, separate from the existing Overview, current-day Finance and Reports, seven-day Sales and V1 product cards. New analysis is loaded only on detail pages. The local world atlas is included in the bundle. No new external service is contacted.
+- The backend uses stored server calendar dates. Current day, Monday-based week, month or year to date is paired with the same elapsed days in the preceding period, capped by its last date. Closed periods use the entire previous periods. Rolling 7, 30 and 90 days support both modes. Trend alerts require completed windows of equal length. Comparisons across unequal periods or an open day are provisional. A day without orders is not verified zero activity.
+
+## 4 · Product and inventory intelligence
+
+ProductSnapshot is the source for unit, revenue and direct cost histories. Require one observation on every selected day for product totals. Contribution equals snapshot revenue less product costs, before operating expenses. It is not net profit. Snapshot amounts and costs lack currency metadata. Use EUR-only synthetic datasets. Non-EUR period orders suppress period product amounts. Current capital uses current quantity times known unit cost. Less than three days of supply or more than 60 days prompts review. The daily rate uses six closed days. Demand is estimated from 14 complete days, divided by two for the following week.
+
+V2 is a separate current screening score. For six complete days split into two three-day windows, sum these contributions rounded to one decimal each.
+
+- 35 points for gross margin divided by 50%, capped between zero and one.
+- 20 points for 0.5 plus relative unit growth, capped between zero and one.
+- 15 points for share of recent days with sales.
+- 15 points divided by one plus the population coefficient of variation of recent units.
+- 15 points times the minimum of one, coverage divided by seven and 60 divided by coverage. Zero stock or no demand yields zero coverage points.
+
+Require positive baseline units, positive revenue, recorded costs and nonnegative stock. Historical V2 reconstruction uses the last recorded inventory on each closed date and never carries today's inventory backward. No chart is invented if stock history is absent. Existing scores, signals and Overview continue using V1. Inventory defaults and missing product currency remain limitations.
+
+## 5 · Sales and finance
+
+Finance uses the shared Decimal helpers and requires explicit cost coverage. Order totals are taken as recorded. Imported taxes, returns, gross-to-net semantics and currency conversion are unresolved. The separate scenario asks for gross sales, discounts, refunds, included tax, goods, shipping and returns, fees, marketing, fixed cost, opening cash, receipts and payments. Require all values, even explicit zeros. Net sales subtract discounts, refunds and included tax. Contribution subtracts variable costs including marketing. Break-even sales equal fixed cost times net sales divided by positive contribution for positive net sales. Closing cash adds receipts and subtracts payments. No cash balance is inferred from profit.
+
+Revenue forecasts repeat the last 14 complete days' mean for seven days, assuming stable conditions. Flag at least 30% deviation from the preceding 13-day median on the latest complete day. Each weekday average requires two or more observations without gaps. These are exploratory baselines. No validated seasonal or causal model is deployed.
+
+## 6 · Market intelligence
+
+Recorded destinations come only from orders. Country comparisons use recorded regional amounts and may be partial. Rank product units only when all order lines reconcile per order. An unknown destination is kept separate. Name matching for map highlighting is partial. Unmatched destinations remain in the table. The old synthetic examples are separate. No live external demand, competition or market size provider is enabled.
+
+The expansion calculator uses manually sourced assumptions and is ephemeral. Subtract the monthly alternative return from monthly benefit. For positive excess benefit, annualize it as a percentage of capital and cap at 100 for a 40% weight. Demand, inverse risk and evidence certainty each weigh 20%. Nonpositive excess benefit scores zero. Payback is capital divided by positive monthly excess benefit. No actual investment is executed.
+
+## 7 · Strategy and reports
+
+Rank review cards by urgency with a five-point goal adjustment. Include evidence, action, benefit, risk and an alternative. Advice is unpriced unless explicitly modeled. Save up to 100 decisions by category and record user-assessed outcomes. Reports are generated on demand with evidence from the selected period, clearly separated from today's stock and the legacy daily view. Export as text or use browser print. Scheduled delivery and persistent archives remain disabled.
+
+## 8 · Local decision engine and memory
+
+backend/advisor.py separates deterministic facts from narration. The local Narrator receives dates, profit and a controlled goal. It never needs a provider key. Ask Phoenix uses fixed questions. There is no generative model call. Teach Phoenix supplies a goal, risk preference, capital ceiling and target margin. The newest saved evaluated decision per category can flag a previous failure or prompt a comparison with an earlier success. A claimed success is not proof of effectiveness.
+
+The browser holds the strategy library in memory until reload or logout. Export and restore a private JSON file or text for continuity. Imports require matching numeric account ID, version, bounded records, allowed categories and explicit confirmation. They are unencrypted and not authenticated. Free text is rendered as text and never sent to the server by the advisor. Never paste secrets. No shared server-side memory, paid model, unattended jobs or production use until reviewed and separately approved.
+
+## Verification
+
+Run the README tests and frontend build on an isolated copy. Exercise all periods, missing data, roles, product comparison, country reconciliation, scenario arithmetic, report export, memory transfer and failed import. Check that Starter does not call either new endpoint. Test larger datasets and pagination before production. Existing synthetic demo data spans seven days and lacks order-item and inventory histories.
+
 # Phase 3 — Overview and decision support
 
 GET /api/dashboard now also includes overview.version, daily records for 91 dates and six windows. The existing finance, intelligence and daily report contracts still refer to the current day. Overview V2 combines period-specific financial signals with current product signals. Product windows and inventory are independent of the financial filter. Starter receives financial summaries and generic cost gaps only. Detailed financial gap categories and product details require Pro or administrator access. No customer data is authorized. The shared database still lacks tenant isolation.
