@@ -1,8 +1,7 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Iterable
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.models import (
@@ -34,21 +33,27 @@ def calculate_finances(
     if end_date is None:
         end_date = date.today()
 
-    # --------------------------------------------------
-    # REVENUE
-    # --------------------------------------------------
+    return summarize_finances(start_date, end_date, *load_records(db, start_date, end_date))
 
-    orders = (
-        db.query(Order)
-        .filter(
-            func.date(Order.created_at)
-            >= start_date,
-            func.date(Order.created_at)
-            <= end_date,
-        )
-        .all()
+
+def load_records(db, start, end):
+    """Fetch only fields needed by finance, with a half-open date interval."""
+    if start > end:
+        raise ValueError("Invalid finance period.")
+    stop = end + timedelta(days=1)
+    return (
+        db.query(Order.created_at, Order.total, Order.currency).filter(
+            Order.created_at >= start, Order.created_at < stop).all(),
+        db.query(ProductSnapshot.captured_at, ProductSnapshot.product_id, ProductSnapshot.cost).filter(
+            ProductSnapshot.captured_at >= start, ProductSnapshot.captured_at < stop).all(),
+        db.query(Cost.day, Cost.amount, Cost.known).filter(Cost.day >= start, Cost.day < stop).all(),
+        db.query(MarketingMetric.day, MarketingMetric.spend, MarketingMetric.known).filter(
+            MarketingMetric.day >= start, MarketingMetric.day < stop).all(),
     )
 
+
+def summarize_finances(start_date, end_date, orders, snapshots, costs, marketing):
+    """Use the same rounding and coverage rules for reports and Overview."""
     revenue = _subtotal(
         order.total
         for order in orders
@@ -61,19 +66,6 @@ def calculate_finances(
     # --------------------------------------------------
     # PRODUCT COST
     # --------------------------------------------------
-
-    snapshots = (
-        db.query(ProductSnapshot)
-        .filter(
-            func.date(
-                ProductSnapshot.captured_at
-            ) >= start_date,
-            func.date(
-                ProductSnapshot.captured_at
-            ) <= end_date,
-        )
-        .all()
-    )
 
     period_days = (end_date - start_date).days + 1
     if period_days < 1:
@@ -89,15 +81,6 @@ def calculate_finances(
     # OTHER COSTS
     # --------------------------------------------------
 
-    costs = (
-        db.query(Cost)
-        .filter(
-            Cost.day >= start_date,
-            Cost.day <= end_date,
-        )
-        .all()
-    )
-
     known_other_costs = len({row.day for row in costs}) == period_days and all(
         cost.known
         for cost in costs
@@ -112,15 +95,6 @@ def calculate_finances(
     # --------------------------------------------------
     # MARKETING
     # --------------------------------------------------
-
-    marketing = (
-        db.query(MarketingMetric)
-        .filter(
-            MarketingMetric.day >= start_date,
-            MarketingMetric.day <= end_date,
-        )
-        .all()
-    )
 
     known_marketing = len({row.day for row in marketing}) == period_days and all(
         metric.known
