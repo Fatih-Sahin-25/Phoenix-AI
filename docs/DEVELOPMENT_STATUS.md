@@ -1,3 +1,23 @@
+# Phase 3 — Overview and decision support
+
+GET /api/dashboard now also includes overview.version, daily records for 91 dates and six windows. The existing finance, intelligence and daily report contracts still refer to the current day. Overview V2 combines period-specific financial signals with current product signals. Product windows and inventory are independent of the financial filter. Starter receives financial summaries and generic cost gaps only. Detailed financial gap categories and product details require Pro or administrator access. No customer data is authorized. The shared database still lacks tenant isolation.
+
+## Intervals and data quality
+
+- The default is seven calendar days through today. Select 7, 30 or 90 days and optionally end yesterday. Server dates are used without merchant timezone conversion. The previous window has the same length and ends immediately before the selected one. Four additional projection queries read up to 181 calendar dates for all filters. Row volume still scales with transaction count. The browser switches periods locally.
+- A day without order records has unknown revenue and count in Overview. Zero amounts on recorded orders are valid. Non-EUR orders suppress money aggregation for the affected period. Daily profit requires daily order evidence plus the Finance coverage checks. More than one snapshot per product per date blocks Overview cost totals and profit. Period and daily totals round independently. Daily checks cannot prove import completeness or the accuracy of source amounts.
+- Revenue, orders and total cost changes are percentages with positive baselines. Profit changes are absolute EUR differences, including across zero. Margin changes are percentage points. Gaps remain unknown. The chart leaves gaps in the series and provides a daily table and keyboard controls.
+
+## Provisional Business Health Score
+
+A financial screening indicator using a maximum of 100 points. Sum the following components rounded to one decimal each. Margin contributes 50 times the period margin divided by 20 percent, clipped to 0–50. Profitable days contribute 30 times the share of days with positive recorded profit. Revenue stability contributes 20 divided by one plus the daily population standard deviation divided by mean revenue. Require every day to pass checks, no negative sales days and positive period revenue. The score for an open day is provisional. No liquidity, debt, tax, investment probability or external market data is inferred.
+
+## Signals V2 and verification
+
+Overview ranks loss (100), missing profit evidence (90), margin decline of at least five points (85), revenue decline of at least 15 percent (80), profitable revenue growth of at least 15 percent without margin erosion (40) and positive operating margin of at least 20 percent (20). Directional comparisons only trigger for closed windows. Product alerts keep their own V1 priorities. Recommendations are for human review and never execute actions. No LLM, migration or new dependency is required.
+
+Run python -m unittest discover -s tests -v with disposable SQLite and npm run build in frontend. Check all six windows, a zero baseline, a loss, mixed currencies, incomplete records, signal filters, source labels and Starter restrictions. Seven synthetic demo days support the default window only. Longer windows must not fabricate earlier values. Use the existing synthetic-only release gates below.
+
 # Phase 2 — Integration and release checklist
 
 This revision targets a single synthetic sandbox. The phase includes tenant design only. It does not authorize production use, database migrations, paid calls, Git pushes, or automatic business actions.
