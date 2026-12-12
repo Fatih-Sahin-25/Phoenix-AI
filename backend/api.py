@@ -6,8 +6,10 @@ from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from backend.config import settings
 from backend.database import get_db
-from backend.demo import seed_demo_data
+from backend.demo import data_mode, has_business_data, seed_demo_data
+from backend.intelligence import analyze
 from backend.finance_engine import calculate_finances
 from backend.product_engine import calculate_product_scores
 from backend.reports import generate_daily_report
@@ -48,6 +50,10 @@ class BootstrapSuperAdminRequest(BaseModel):
 # =========================================================
 
 
+def has_pro_access(user: User) -> bool:
+    return user.role in {"admin", "super_admin"} or user.plan == "Pro"
+
+
 def require_pro_or_admin(
     current_user: User = Depends(
         get_current_user
@@ -59,13 +65,7 @@ def require_pro_or_admin(
     of their assigned customer plan.
     """
 
-    if current_user.role in {
-        "admin",
-        "super_admin",
-    }:
-        return current_user
-
-    if current_user.plan != "Pro":
+    if not has_pro_access(current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Pro license required.",
@@ -183,8 +183,6 @@ def bootstrap_super_admin(
                 "Super Admin bootstrap is already completed."
             ),
         )
-
-    from backend.config import settings
 
     if not settings.phoenix_bootstrap_secret:
         raise HTTPException(
@@ -509,11 +507,14 @@ def admin_monitor(
 @router.post("/demo/seed")
 def seed_demo(
     db: Session = Depends(get_db),
-    current_user: User = Depends(
-        get_current_user
-    ),
+    current_user: User = Depends(require_super_admin),
 ):
-    seed_demo_data(db)
+    try:
+        seed_demo_data(db)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     return {
         "success": True,
@@ -669,6 +670,9 @@ def market_intelligence(
         require_pro_or_admin
     ),
 ):
+    if not settings.demo_enabled:
+        return {"mode": "UNKNOWN", "data_source": "Unavailable", "countries": [], "count": 0}
+
     countries = [
         {
             "country": "Germany",
@@ -835,12 +839,14 @@ def market_intelligence(
             "demand": "Medium",
             "status": "Positive",
             "demand_index": 71.0,
-            "competition_index": 54.0,
-            "growth_index": 64.0,
+            "competition_index": 58.0,
+            "growth_index": 72.0,
         },
     ]
 
     return {
+        "mode": "DEMO",
+        "data_source": "Synthetic examples",
         "countries": countries,
         "count": len(countries),
     }
@@ -859,26 +865,34 @@ def dashboard(
         get_current_user
     ),
 ):
-    product_data = calculate_product_scores(
-        db
-    )
+    finance = calculate_finances(db)
+    system = {
+        "name": settings.app_name,
+        "version": "0.1.0",
+        "mode": data_mode(db),
+        "can_seed_demo": (
+            settings.demo_enabled and current_user.role == "super_admin"
+            and not has_business_data(db)
+        ),
+    }
+    if not has_pro_access(current_user):
+        overview = ("period", "revenue", "orders", "profit", "profit_margin", "total_costs")
+        summary = {k: finance[k] for k in overview}
+        return {
+            "system": system,
+            "finance": summary,
+            "intelligence": analyze(
+                {**summary, "currency_supported": finance["currency_supported"], "currencies": []},
+                [], system["mode"],
+            ),
+        }
 
-    finance_data = calculate_finances(
-        db
-    )
-
-    report_data = generate_daily_report(
-        db
-    )
-
-    market_data = market_intelligence(
-        db=db,
-        current_user=current_user,
-    )
-
+    report = generate_daily_report(db, finance=finance)
     return {
-        "products": product_data,
-        "finance": finance_data,
-        "daily_report": report_data,
-        "market_intelligence": market_data,
+        "system": system,
+        "products": report["products"],
+        "finance": finance,
+        "daily_report": report,
+        "intelligence": report["intelligence"],
+        "market_intelligence": market_intelligence(db=db, current_user=current_user),
     }
