@@ -1,3 +1,6 @@
+import secrets
+
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -5,7 +8,7 @@ class Settings(BaseSettings):
     app_name: str = "Phoenix AI"
     environment: str = "development"
 
-    demo_mode: bool = True
+    demo_mode: bool = False
 
     database_url: str = "sqlite:///./data/phoenix.db"
 
@@ -13,9 +16,7 @@ class Settings(BaseSettings):
     # AUTHENTICATION
     # =========================================================
 
-    jwt_secret_key: str = (
-        "CHANGE-THIS-IN-PRODUCTION"
-    )
+    jwt_secret_key: str = ""
 
     jwt_expire_minutes: int = 1440
 
@@ -56,7 +57,21 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         extra="ignore",
+        hide_input_in_errors=True,
     )
+
+    @model_validator(mode="after")
+    def validate_auth(self):
+        self.environment = self.environment.strip().lower()
+        if not self.jwt_secret_key and self.environment in {"development", "test"}:
+            self.jwt_secret_key = secrets.token_urlsafe(48)
+        if len(self.jwt_secret_key.strip()) < 32:
+            raise ValueError("Configure JWT_SECRET_KEY with at least 32 random characters.")
+        return self
+
+    @property
+    def demo_enabled(self) -> bool:
+        return self.environment == "development" and self.demo_mode
 
 
 settings = Settings()
