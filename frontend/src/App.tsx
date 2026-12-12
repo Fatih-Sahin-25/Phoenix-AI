@@ -1,3 +1,4 @@
+import Overview from "./Overview";
 import {
   useEffect,
   useMemo,
@@ -986,6 +987,8 @@ const evidenceLabels: Record<string, string> = {
   coverage_days: "Days of stock",
   threshold_days: "Threshold in days",
   reasons: "Data checks",
+  prior_margin_pct: "Previous margin",
+  change_pct: "Revenue change",
   currencies: "Order currencies",
   missing: "Missing records",
   profit_eur: "Period result",
@@ -1170,8 +1173,6 @@ function OverviewPage({
   recommendations: NonNullable<Dashboard["intelligence"]>["signals"];
   marketData: MarketIntelligence | null;
 }) {
-  const signals = recommendations.slice(0, 5);
-
   const strongestProduct =
     products.length > 0
       ? products.filter(p => p.phoenix_score != null).sort(
@@ -1192,173 +1193,23 @@ function OverviewPage({
 
   return (
     <>
-      <section className="hero-grid">
-        <div className="hero-card">
-          <div className="hero-icon">
-            <Brain size={23} />
-          </div>
-
-          <div>
-            <p className="eyebrow">
-              PHOENIX INTELLIGENCE
-            </p>
-
-            <h2>
-              Business intelligence
-              at a glance.
-            </h2>
-
-            <p>
-              Phoenix observes your
-              business data, identifies
-              important signals and
-              turns them into clear
-              recommendations.
-            </p>
-          </div>
-        </div>
-
-        <div className="status-card">
-          <span className="online-dot" />
-
-          {data ? "DASHBOARD READY" : "AWAITING DATA"}
-
-          <small>
-            {data?.system?.mode ??
-              "READ_ONLY"}
-          </small>
-        </div>
-      </section>
-
-      <section className="cards">
-        <Metric
-          title="Revenue"
-          value={money(
-            finance?.revenue?.value
+      {data?.overview ? (
+        <Overview
+          report={data.overview}
+          source={data.intelligence?.source}
+          productSignals={recommendations.filter(item => item.id.includes(":"))}
+          renderEvidence={(signal, period) => (
+            <SignalEvidence signal={signal} period={period} source={data.intelligence?.source} />
           )}
-          icon={<Wallet />}
         />
+      ) : (
+        <section className="panel" role="status">
+          {data ? "Overview requires the Phase 3 API. Refresh after updating the backend."
+                : "Waiting for dashboard data. Check the connection if this persists."}
+        </section>
+      )}
 
-        <Metric
-          title="Orders"
-          value={
-            finance?.orders?.value != null
-              ? String(
-                  finance.orders.value
-                )
-              : "—"
-          }
-          icon={<ShoppingCart />}
-        />
-
-        <Metric
-          title="Profit"
-          value={money(
-            finance?.profit?.value
-          )}
-          icon={<TrendingUp />}
-        />
-
-        <Metric
-          title="Products"
-          value={String(
-            products.length
-          )}
-          icon={<Package />}
-        />
-      </section>
-
-      <section className="panel phoenix-signals-panel">
-        <div className="panel-head">
-          <div>
-            <p className="eyebrow">
-              PHOENIX AI
-            </p>
-
-            <h2>
-              Phoenix Signals
-            </h2>
-
-            <p className="panel-description">
-              The most important signals
-              Phoenix currently detects
-              across your business.
-            </p>
-          </div>
-
-          <div className="phoenix-signals-status">
-            <span className="online-dot" />
-            {data?.intelligence ? `ENGINE V${data.intelligence.version} · ${data.intelligence.source}` : "PENDING"}
-          </div>
-        </div>
-
-        {signals.length > 0 ? (
-          <div className="phoenix-signals-list">
-            {signals.map(
-              (signal) => (
-                <div
-                  className={`phoenix-signal ${signal.kind}`}
-                  key={signal.id}
-                >
-                  <div className="phoenix-signal-icon">
-                    {signal.kind === "risk" ? <AlertTriangle size={18} /> :
-                      signal.kind === "positive" ? <CheckCircle2 size={18} /> : <Activity size={18} />}
-                  </div>
-
-                  <div className="phoenix-signal-content">
-                    <div className="phoenix-signal-top">
-                      <strong>
-                        {signal.title}
-                      </strong>
-
-                      <span>
-                        {signal.kind ===
-                        "positive"
-                          ? "POSITIVE"
-                          : signal.kind ===
-                            "risk"
-                          ? "RISK"
-                          : "ATTENTION"}
-                      </span>
-                    </div>
-
-                    <p>
-                      {signal.body} {signal.review}
-                    </p>
-                    <SignalEvidence
-                      signal={signal}
-                      source={data?.intelligence?.source}
-                      period={finance?.period}
-                    />
-                  </div>
-
-                  <ArrowUpRight
-                    size={17}
-                    className="phoenix-signal-arrow"
-                  />
-                </div>
-              )
-            )}
-          </div>
-        ) : (
-          <div className="phoenix-signals-empty">
-            <div className="phoenix-signal-icon">
-              <CheckCircle2 size={20} />
-            </div>
-
-            <div>
-              <strong>
-                No signals available
-              </strong>
-
-              <p>
-                Check data coverage before drawing conclusions.
-              </p>
-            </div>
-          </div>
-        )}
-      </section>
-
+      {data?.products && (
       <section className="overview-intelligence-grid">
         <div className="panel">
           <div className="panel-head">
@@ -1538,51 +1389,17 @@ function OverviewPage({
               </strong>
 
               <p>
-                Current financial period
+                Today · independent of the Overview filter
               </p>
             </div>
           </div>
         </div>
       </section>
+      )}
     </>
   );
 }
 
-
-/* ========================================================= */
-/* METRIC */
-/* ========================================================= */
-
-function Metric({
-  title,
-  value,
-  icon,
-}: {
-  title: string;
-  value: string;
-  icon: ReactNode;
-}) {
-  return (
-    <div className="metric">
-      <div className="metric-icon">
-        {icon}
-      </div>
-
-      <p>
-        {title}
-      </p>
-
-      <h2>
-        {value}
-      </h2>
-    </div>
-  );
-}
-
-
-/* ========================================================= */
-/* MARKET INTELLIGENCE */
-/* ========================================================= */
 
 function MarketIntelligencePage({
   data,
