@@ -32,10 +32,10 @@ class DemoAIProvider(AIProvider):
         data: dict[str, Any],
     ) -> str:
 
-        products = data.get(
-            "products",
-            [],
-        )
+        products = [
+            item for item in data.get("products", [])
+            if item.get("investment_score") is not None
+        ]
 
         if not products:
             return (
