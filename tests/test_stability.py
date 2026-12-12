@@ -335,3 +335,83 @@ class StabilityTests(unittest.TestCase):
             self.assertEqual(len(data["product_sales"]), 5)
             self.assertAlmostEqual(sum(p["revenue"] for p in data["product_sales"]),
                                    data["summary"]["total_revenue"])
+
+    def test_phase2_protected_routes(self):
+        for path in ("products", "finance", "report/daily", "sales", "strategies", "market-intelligence"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get("/api/" + path).status_code, 401)
+                self.assertEqual(self.request(path, 1).status_code, 403)
+                self.assertEqual(self.request(path, 2).status_code, 200)
+
+    def test_strategy_templates_are_read_only(self):
+        data = self.request("strategies").json()
+        self.assertEqual(len(data["strategies"]), 3)
+        self.assertTrue(all(row["status"] == "template" for row in data["strategies"]))
+        self.assertEqual(self.request("strategies", 3).json(), data)
+
+    def test_sales_decline_threshold_and_period(self):
+        p = self.product([10, 10, 10, 8, 8, 8, 500])
+        p.inventory = 80
+        self.db.commit()
+        data = self.request("dashboard").json()
+        signals = data["intelligence"]["signals"]
+        decline = [row for row in signals if row["rule"] == "decline"]
+        self.assertEqual(len(decline), 1)
+        self.assertEqual(decline[0]["evidence"]["growth_pct"], -20)
+        self.assertEqual(decline[0]["window"]["end"], (self.today - timedelta(days=1)).isoformat())
+        self.assertEqual(signals, self.request("report/daily").json()["intelligence"]["signals"])
+        self.assertNotIn("growth", [s["rule"] for s in signals])
+
+    def test_short_coverage_prevents_scale_and_growth(self):
+        p = self.product([5, 5, 5, 10, 10, 10, 0])
+        p.inventory = 20
+        self.db.commit()
+        data = self.request("dashboard").json()
+        row = data["products"][0]
+        self.assertEqual(row["status"], "WATCH")
+        self.assertEqual(row["score_details"]["stock_days"], 2)
+        self.assertIn("SHORT_COVERAGE", row["score_details"]["scale_blockers"])
+        rules = [s["rule"] for s in data["intelligence"]["signals"]]
+        self.assertIn("stock_cover", rules)
+        self.assertNotIn("growth", rules)
+        self.assertNotIn("inventory", rules)
+        self.assertEqual(row["score_details"]["daily_units"], [5, 5, 5, 10, 10, 10])
+
+    def test_low_stock_has_one_stock_signal(self):
+        p = self.product([5, 5, 5, 10, 10, 10, 0])
+        p.inventory = 5
+        self.db.commit()
+        rules = [s["rule"] for s in self.request("dashboard").json()["intelligence"]["signals"]]
+        self.assertEqual(rules.count("inventory"), 1)
+        self.assertNotIn("stock_cover", rules)
+
+    def test_three_days_of_stock_meets_threshold(self):
+        p = self.product([5, 5, 5, 10, 10, 10, 0])
+        p.inventory = 30
+        self.db.commit()
+        data = self.request("dashboard").json()
+        self.assertEqual(data["products"][0]["status"], "SCALE")
+        self.assertIn("growth", [s["rule"] for s in data["intelligence"]["signals"]])
+
+    def test_partial_history_cannot_trigger_growth_or_decline(self):
+        p = self.product([1, 100])
+        p.inventory = 400
+        self.db.commit()
+        data = self.request("dashboard").json()
+        rules = [s["rule"] for s in data["intelligence"]["signals"]]
+        self.assertIn("product_coverage", rules)
+        self.assertNotIn("growth", rules)
+        self.assertNotIn("decline", rules)
+        self.assertIsNone(data["products"][0]["phoenix_score"])
+
+    def test_starter_cannot_request_product_details_by_query(self):
+        self.product([1] * 7)
+        data = self.request("dashboard?shop_id=2&plan=Pro", 1).json()
+        self.assertNotIn("products", data)
+        self.assertNotIn("score_details", str(data))
+        self.assertNotIn("Sample", str(data))
+
+    def test_disabled_user_loses_access(self):
+        self.db.get(User, 2).is_active = False
+        self.db.commit()
+        self.assertIn(self.request("dashboard").status_code, (401, 403))
