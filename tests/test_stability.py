@@ -236,3 +236,33 @@ class StabilityTests(unittest.TestCase):
         self.assertIsNone(data["finance"]["profit"]["value"])
         self.assertEqual(data["intelligence"]["signals"][0]["rule"], "currency")
         self.assertNotIn("USD", str(self.request("dashboard", 1).json()))
+
+    def test_category_rounding_and_profit_reconciliation(self):
+        self.product([1], cost=2.675)
+        self.db.add(Order(external_id="round", total=10.005, created_at=datetime.combine(self.today, datetime.min.time())))
+        self.db.add(Cost(day=self.today, category="shipping", amount=0.005, known=True))
+        self.db.add(MarketingMetric(day=self.today, source="sample", spend=0.005, known=True))
+        self.db.commit()
+        data = calculate_finances(self.db, self.today, self.today)
+        for key, expected in {
+            "revenue": 10.01, "product_cost": 2.68, "other_costs": 0.01,
+            "marketing_spend": 0.01, "total_costs": 2.70, "profit": 7.31,
+            "profit_margin": 73.03,
+        }.items():
+            self.assertEqual(data[key]["value"], expected, key)
+
+    def test_subcent_values_accumulate_before_rounding(self):
+        for i in range(3):
+            self.db.add(Order(external_id=str(i), total=0.004,
+                              created_at=datetime.combine(self.today, datetime.min.time())))
+        self.db.commit()
+        data = calculate_finances(self.db, self.today, self.today)
+        self.assertEqual(data["revenue"]["value"], 0.01)
+        self.assertIsNone(data["profit"]["value"])
+
+    def test_negative_half_cent(self):
+        self.db.add(Order(external_id="negative", total=-1.005,
+                          created_at=datetime.combine(self.today, datetime.min.time())))
+        self.db.commit()
+        data = calculate_finances(self.db, self.today, self.today)
+        self.assertEqual(data["revenue"]["value"], -1.01)
