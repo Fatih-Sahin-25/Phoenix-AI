@@ -10,6 +10,9 @@ import {
   type ReactNode,
 } from "react";
 import {
+  LayoutDashboard,
+  ChartNoAxesCombined,
+  FileText,
   Activity,
   AlertTriangle,
   ArrowUpRight,
@@ -63,6 +66,46 @@ type Page =
   | "Finance"
   | "Strategies"
   | "Reports";
+
+import "./style.css";
+import "./phoenix.css";
+
+const navigationIcons = {
+  Overview: LayoutDashboard,
+  "Market Intelligence": Globe2,
+  Products: Package,
+  Sales: ChartNoAxesCombined,
+  Finance: Wallet,
+  Strategies: Target,
+  Reports: FileText,
+};
+
+const pageDescriptions: Record<Page, string> = {
+  Overview: "Your business at a glance. Observe, analyze and decide.",
+  "Market Intelligence": "Explore your markets and discover where your customers are.",
+  Products: "Understand product performance, profitability and inventory.",
+  Sales: "Track revenue, demand and sales development.",
+  Finance: "Understand your costs, margins and financial performance.",
+  Strategies: "Turn business insights into informed decisions.",
+  Reports: "Review business performance and strategic recommendations.",
+};
+
+function PhoenixMark() {
+  return (
+    <svg width="42" height="42" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="phoenix-wing" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#D7FFA4" />
+          <stop offset="55%" stopColor="#B7FA79" />
+          <stop offset="100%" stopColor="#5DDCA8" />
+        </linearGradient>
+      </defs>
+      <path d="M2 5 L22 18 L28 9 L41 13 L32 16 L23 31 Z" fill="url(#phoenix-wing)" />
+      <path d="M9 21 L22 34 L21 45 Z" fill="#A4EB6F" />
+      <path d="M26 30 L35 18 L47 11 L38 28 L25 42 Z" fill="#5DDCA8" />
+    </svg>
+  );
+}
 
 const GEO_URL = worldAtlas;
 
@@ -154,52 +197,11 @@ function LoginPage({
   };
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "#080b12",
-        padding: "24px",
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: "430px",
-          background: "#0d121b",
-          border: "1px solid #202a38",
-          borderRadius: "18px",
-          padding: "38px",
-          boxShadow:
-            "0 25px 80px rgba(0,0,0,0.45)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "14px",
-            marginBottom: "32px",
-          }}
-        >
-          <div
-            style={{
-              width: "48px",
-              height: "48px",
-              borderRadius: "13px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#ffffff",
-              color: "#080b12",
-              fontSize: "22px",
-              fontWeight: 800,
-            }}
-          >
-            P
-          </div>
+    <div className="phoenix-login">
+      <div className="phoenix-login-card">
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 32 }}>
+          <PhoenixMark />
+
 
           <div>
             <strong
@@ -698,41 +700,32 @@ function App() {
       <aside className="sidebar">
 
         <div className="brand">
-          <div className="brand-mark">
-            P
-          </div>
-
+          <div className="brand-mark"><PhoenixMark /></div>
           <div>
-            <strong>
-              Phoenix AI
-            </strong>
-
-            <small>
-              Business Intelligence
-            </small>
+            <strong>Phoenix <span style={{ color: "var(--phoenix)" }}>AI</span></strong>
+            <small>Decision Intelligence</small>
           </div>
         </div>
 
-
-        <nav>
-          {allowedPages.map(
-            (item) => (
+        <nav aria-label="Main navigation">
+          {allowedPages.map((item) => {
+            const NavigationIcon = navigationIcons[item];
+            return (
               <button
                 key={item}
                 type="button"
-                className={`nav-item ${
-                  activePage === item
-                    ? "active"
-                    : ""
-                }`}
-                onClick={() =>
-                  setPage(item)
-                }
+                className={activePage === item ? "nav-item active" : "nav-item"}
+                aria-current={activePage === item ? "page" : undefined}
+                onClick={() => {
+                  setPage(item);
+                  window.scrollTo({ top: 0, behavior: "auto" });
+                }}
               >
-                {item}
+                <NavigationIcon size={19} strokeWidth={1.8} aria-hidden="true" />
+                <span>{item}</span>
               </button>
-            )
-          )}
+            );
+          })}
         </nav>
 
 
@@ -771,9 +764,7 @@ function App() {
             </h1>
 
             <p className="muted">
-              Intelligent business
-              analysis and decision
-              support.
+              {pageDescriptions[activePage]}
             </p>
           </div>
 
