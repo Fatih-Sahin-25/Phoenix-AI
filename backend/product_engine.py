@@ -22,58 +22,37 @@ def calculate_product_scores(db: Session):
                 ProductSnapshot.product_id == product.id
             )
             .order_by(
-                ProductSnapshot.captured_at.asc()
+                ProductSnapshot.captured_at.asc(), ProductSnapshot.id.asc()
             )
             .all()
         )
 
-        if len(snapshots) < 2:
-            product.phoenix_score = 0
-            product.investment_score = 0
-            product.status = "WATCH"
-
-            results.append(
-                {
-                    "product": product.title,
-                    "status": "WATCH",
-                    "reason": "NOT ENOUGH DATA",
-                }
-            )
-
+        # Compare equally sized windows, keeping the newest observations.
+        window = len(snapshots) // 2
+        old_units = sum(row.units_sold for row in snapshots[-2 * window:-window])
+        if not window or old_units <= 0:
+            results.append({
+                "product_id": product.id,
+                "product": product.title,
+                "status": "WATCH",
+                "reason": "NOT ENOUGH DATA" if not window else "NO POSITIVE BASELINE",
+                "inventory": product.inventory,
+                "phoenix_score": None,
+                "investment_score": None,
+                "growth_percent": None,
+                "margin_percent": None,
+                "data_available": {"trend": False, "margin": False, "inventory": True},
+            })
             continue
 
-        # --------------------------------------------------
-        # TREND
-        # --------------------------------------------------
-
-        midpoint = len(snapshots) // 2
-
-        old_period = snapshots[:midpoint]
-        recent_period = snapshots[midpoint:]
-
-        old_units = sum(
-            snapshot.units_sold
-            for snapshot in old_period
-        )
-
-        recent_units = sum(
-            snapshot.units_sold
-            for snapshot in recent_period
-        )
-
-        if old_units > 0:
-            growth_percent = (
-                (recent_units - old_units)
-                / old_units
-            ) * 100
-        else:
-            growth_percent = 0
+        recent_units = sum(row.units_sold for row in snapshots[-window:])
+        growth_percent = (recent_units - old_units) / old_units * 100
 
         # --------------------------------------------------
         # MARGIN
         # --------------------------------------------------
 
-        if product.unit_cost is not None:
+        if product.unit_cost is not None and product.price > 0:
 
             margin_percent = (
                 (
@@ -171,15 +150,15 @@ def calculate_product_scores(db: Session):
         else:
             status = "STOP / REPLACE"
 
-        product.phoenix_score = phoenix_score
-        product.investment_score = investment_score
-        product.status = status
-
         results.append(
             {
+                "product_id": product.id,
                 "product": product.title,
                 "phoenix_score": phoenix_score,
                 "investment_score": investment_score,
+                "previous_units": old_units,
+                "recent_units": recent_units,
+                "samples_per_window": window,
                 "growth_percent": round(
                     growth_percent,
                     1,
@@ -196,15 +175,10 @@ def calculate_product_scores(db: Session):
                 "status": status,
                 "data_available": {
                     "trend": True,
-                    "margin": (
-                        product.unit_cost
-                        is not None
-                    ),
+                    "margin": margin_percent is not None,
                     "inventory": True,
                 },
             }
         )
-
-    db.commit()
 
     return results
