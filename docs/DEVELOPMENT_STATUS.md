@@ -1,33 +1,27 @@
-# Phoenix AI
+# Phase 2A — Foundation & Stability
 
-Decision support for e-commerce operators. Local prototype for synthetic data only. See [development status](docs/DEVELOPMENT_STATUS.md) and [agent instructions](AGENTS.md).
+Local work based on main at b9a7f089a7fcdef9b6c18c6bc3e738009f5f9073. No schema migration or deployment. The legacy ZIP is not an active source dependency.
 
-## Local setup
+## Decisions
 
-Use Python 3.12 and a current Node.js LTS. In a clean project directory with a disposable SQLite database, create a virtual environment and install dependencies.
+- Starter receives period, revenue, orders, profit, profit margin and total costs on Overview. Only Pro, admin and super_admin receive the detailed modules. This is a provisional entitlement boundary. Dashboard access does not confer tenant isolation.
+- Analytics read product scores without persisting them. Growth compares two equally sized windows of recent snapshots, discarding the oldest extra observation. This assumes regular sampling. Insufficient history or a nonpositive baseline yields an unknown trend and scores. Zero price yields unknown margin. Existing score weights remain provisional.
+- For every calendar day, product snapshots, operating costs and marketing must each have explicit coverage. Null or unconfirmed costs invalidate their totals and profit. Explicit zero is valid. Margin requires positive revenue. Coverage cannot prove all charges have been imported.
+- Demo initialization rejects nonempty business tables with HTTP 409. It never repairs existing rows. The scheduler no longer seeds. Daily synthetic order totals reconcile with item snapshots. DEMO-prefixed product or order IDs keep the demo warning visible after the switch is disabled. Never mix real and synthetic data.
+- Hardcoded market examples are limited to development demo mode and excluded from live opportunity signals. Elsewhere the API reports UNKNOWN. Sales shows an unavailable state until the expected summary exists.
 
-```sh
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
-```
+## Verification and release gates
 
-Copy .env.example to a new local .env only if none exists. Use ENVIRONMENT=development. Keep DEMO_MODE=false unless preparing an empty sandbox. Development and test generate a process-local signing key if none is provided. Tokens then expire on restart and cannot be shared across workers. All other environments require a secret of at least 32 characters. Generate a high-entropy random value and store it privately. Set ENVIRONMENT explicitly before any deployment.
+Run the regression suite and build in README.md. For UI checks use disposable Starter, Pro and super admin accounts. Check that Starter requests only the dashboard after login, that Pro can open all analysis pages and that only an eligible super admin sees the seed action. Verify a second seed cannot change costs.
 
-Run the API from the project root. Importing backend.main creates missing tables, so check DATABASE_URL before starting.
+Before any customer onboarding, implement and test organization and shop isolation, review secrets, deployment persistence, backups and authorization. A migration requires approval. Sales aggregation, currency conversion, taxes, refunds, monetary precision, historical reporting, strategy contracts and live providers remain open. No external market or AI provider is active.
 
-```sh
-python -m uvicorn backend.main:app --port 8000
-```
+## Phoenix Intelligence Engine V1
 
-In another terminal run the frontend. The default API address is http://127.0.0.1:8000. VITE_API_URL is a public build setting. Never put secrets in Vite variables.
+The dashboard and daily report expose an intelligence object with a version, source, finance period, read-only flag and ordered signals. Starter receives financial signals based on the summary only. The dashboard shows the first five. Reports list all recommendations and include the first five in the text summary. No language model or external data provider participates.
 
-```sh
-cd frontend
-npm install
-npm run build
-npm run dev
-```
+backend/intelligence.py is the rule source. Priorities are provisional review order, not probabilities or estimates of financial impact. Loss or unsupported currencies rank at 100, nonpositive stock at 95, missing cost coverage at 90, low unit margin at 85, low inventory at 70, incomplete product information at 55, growth at 35 and positive profitability at 20. Ties use rule and product ID. Identical rule IDs collapse within an analysis. No cross-session notification state is stored.
 
-Visit http://localhost:5173. For an isolated new sandbox, set a private PHOENIX_BOOTSTRAP_SECRET, create the first super admin through the local API documented at /docs and remove the bootstrap setting afterward. Restart the backend after changing environment variables. Demo initialization requires a super admin, development mode, explicit DEMO_MODE=true and no business records. Use a fresh sandbox for another dataset.
+Thresholds retain the original UI cutoffs. Stock at or below 10 units and unit margin below 15 percent block positive growth advice. Growth must exceed 10 percent. A positive result with margin at least 20 percent can trigger a finance highlight. These rules use rounded engine outputs. Product comparisons use the latest available equal snapshot windows, independent of the financial period. Irregular sampling and missing costs limit interpretation. Orders outside EUR suppress revenue and profit until currency conversion is available. The score formulas remain unchanged.
+
+Business data is still global. Use isolated synthetic data only. V1 does not resolve tenant isolation, consent, forecasts or historical point-in-time reporting.
