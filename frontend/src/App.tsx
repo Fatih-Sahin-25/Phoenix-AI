@@ -983,6 +983,9 @@ function App() {
 /* ========================================================= */
 
 const evidenceLabels: Record<string, string> = {
+  coverage_days: "Days of stock",
+  threshold_days: "Threshold in days",
+  reasons: "Data checks",
   currencies: "Order currencies",
   missing: "Missing records",
   profit_eur: "Period result",
@@ -997,6 +1000,18 @@ const evidenceLabels: Record<string, string> = {
 };
 
 const costLabels: Record<string, string> = {
+  INSUFFICIENT_COMPLETED_DAYS: "Six completed days required",
+  IRREGULAR_HISTORY: "Missing or duplicate daily observations",
+  STALE_OR_FUTURE_HISTORY: "Check observation dates",
+  INVALID_UNITS: "Invalid unit count",
+  NO_POSITIVE_BASELINE: "No positive comparison volume",
+  MISSING_OR_INVALID_MARGIN: "Check price and unit cost",
+  MISSING_OR_INVALID_INVENTORY: "Check inventory",
+  INCOMPLETE_INPUTS: "Missing product inputs",
+  LOW_MARGIN: "Unit margin below 15%",
+  LOW_STOCK: "Ten or fewer units available",
+  SHORT_COVERAGE: "Less than three days of stock",
+  WEAK_GROWTH: "Growth at or below 10%",
   product_cost: "Product costs",
   marketing_spend: "Marketing spend",
   other_costs: "Other costs",
@@ -1099,6 +1114,12 @@ function SignalEvidence({
         <dd style={{ margin: 0 }}>
           {signal.priority} / 100
         </dd>
+        {signal.window && (
+          <>
+            <dt>Sales observations</dt>
+            <dd style={{ margin: 0 }}>{signal.window.start} – {signal.window.end}</dd>
+          </>
+        )}
         {!productRule && period && (
           <>
             <dt>Finance period</dt>
@@ -1387,7 +1408,7 @@ function OverviewPage({
                   <div
                     className="row"
                     key={
-                      product.product
+                      product.product_id ?? product.product
                     }
                   >
                     <strong>
@@ -2160,6 +2181,52 @@ function getCountryCoordinates(
 /* PRODUCTS */
 /* ========================================================= */
 
+const componentNames: Record<string, string> = {
+  growth: "Unit growth", margin: "Unit margin", stock: "Stock coverage",
+  demand: "Sales frequency", stability: "Sales stability",
+};
+
+function ProductEvidence({ item }: { item: Product }) {
+  const details = item.score_details;
+  if (!details) return null;
+  const checks = [...details.unavailable_reasons, ...details.scale_blockers];
+  const scored = item.phoenix_score != null;
+  return (
+    <details className="score-review">
+      <summary>{scored ? "How this score was calculated" : "Why this score is unavailable"}</summary>
+      <div className="score-body">
+        <p>Product #{item.product_id} · Phoenix Score v{details.version}
+          {details.start && details.end && ` · ${details.start} – ${details.end}`}
+        </p>
+        <dl className="score-stats">
+          <div><dt>Stock</dt><dd>{item.inventory ?? "—"}</dd></div>
+          <div><dt>Days of stock</dt><dd>{details.stock_days?.toFixed(1) ?? "—"}</dd></div>
+          <div><dt>Previous units</dt><dd>{item.previous_units ?? "—"}</dd></div>
+          <div><dt>Recent units</dt><dd>{item.recent_units ?? "—"}</dd></div>
+        </dl>
+        {details.daily_units && (
+          <p>Daily units, oldest first · {details.daily_units.slice(0, 3).join(" / ")}
+            {" → "}{details.daily_units.slice(3).join(" / ")}</p>
+        )}
+        {Object.entries(details.components).map(([key, value]) => (
+          <div className="score-component" key={key}>
+            <span>{componentNames[key] ?? key} · {details.weights[key]}%</span>
+            <meter min={0} max={100} value={value} aria-label={componentNames[key] ?? key} />
+            <strong>{value.toFixed(1)} / 100</strong>
+          </div>
+        ))}
+        {checks.length > 0 && (
+          <ul>{checks.map(key => <li key={key}>{costLabels[key] ?? key}</li>)}</ul>
+        )}
+        <p>{scored
+          ? "Weighted average before rounding. SCALE requires 70 points and all growth, stock and margin checks."
+          : "Short trends may include today. No score until all inputs are available."}</p>
+        <p>Unit margin excludes shipping, advertising and overhead. Stock coverage assumes the latest three days continue. Review only.</p>
+      </div>
+    </details>
+  );
+}
+
 function ProductsPage({
   products,
   loading,
@@ -2237,11 +2304,7 @@ function ProductsPage({
             </h2>
 
             <p>
-              Phoenix scores product
-              performance using
-              available growth,
-              margin and inventory
-              signals.
+              Open a score to review margin, growth, sales frequency, stability and inventory.
             </p>
           </div>
         </div>
@@ -2299,7 +2362,8 @@ function ProductsPage({
           </div>
         </div>
 
-        <div className="table">
+        {filteredProducts.length === 0 && <p role="status">No matching products. Try another name.</p>}
+        <div className="table product-table">
           <div className="row head">
             <span>
               Product
@@ -2328,12 +2392,8 @@ function ProductsPage({
 
           {filteredProducts.map(
             (product) => (
-              <div
-                className="row"
-                key={
-                  product.product
-                }
-              >
+              <article key={product.product_id ?? product.product}>
+                <div className="row">
                 <strong>
                   {product.product}
                 </strong>
@@ -2366,7 +2426,9 @@ function ProductsPage({
                   {product.status ??
                     "UNKNOWN"}
                 </span>
-              </div>
+                </div>
+                <ProductEvidence item={product} />
+              </article>
             )
           )}
         </div>
