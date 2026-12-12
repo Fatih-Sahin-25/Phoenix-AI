@@ -1,0 +1,74 @@
+/* Phoenix AI · Studio views */
+.studio-page { --tone:#b7fa79 }
+.studio-page[data-view="Market Intelligence"] { --tone:#65e8d2 }
+.studio-page[data-view="Sales"] { --tone:#8bbcff }
+.studio-page[data-view="Finance"] { --tone:#efc480 }
+.studio-page[data-view="Strategies"] { --tone:#c6abff }
+.studio-page[data-view="Reports"] { --tone:#a9d8ed }
+
+@media screen {
+.app main .studio-page .studio {
+  display:grid; grid-template-columns:minmax(0, .9fr) minmax(0, 1.2fr);
+  align-items:center; gap:clamp(16px,3vw,44px); padding:clamp(18px,2.4vw,36px);
+  border-radius:22px; background:#0d151c;
+  background:radial-gradient(ellipse at 0% 100%,color-mix(in srgb,var(--tone) 13%,transparent),transparent 70%),#0d151c;
+  border:1px solid color-mix(in srgb,var(--tone) 23%,#182028);
+  overflow-wrap:anywhere; position:relative; isolation:isolate; overflow:hidden;
+}
+.studio::before {
+  content:""; position:absolute; z-index:-1; pointer-events:none; inset:0;
+  background:repeating-linear-gradient(115deg,transparent 0 23px,var(--tone) 24px,transparent 25px);
+  opacity:.038; mask-image:linear-gradient(to right,#000,transparent 70%);
+}
+.studio-tag,.studio-tabs {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.studio-tag {color:var(--tone);font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:700}
+.studio-tabs {margin-top:16px}
+.app main .studio-page .studio button {
+  min-height:44px; margin:0; border:1px solid transparent; border-radius:12px;
+  color:var(--text-soft); background:#15212b; font-size:13px;
+  padding:10px 14px; white-space:normal; box-shadow:none;
+}
+.app main .studio-page .studio button:is(:hover,[aria-pressed=true]){
+  border-color:var(--tone); color:var(--tone); background:#192832;
+}
+.app main .studio-page .studio-copy h3 {margin:20px 0 6px;font-size:clamp(17px,1.55vw,24px)}
+.studio-copy b {font-size:clamp(25px,2.5vw,39px);letter-spacing:-.05em;line-height:1.2}
+.app main .studio-page .studio-copy>p {font-size:12px;line-height:1.55;color:#a6bbc9;margin:14px 0 0}
+.studio-bars {display:grid;gap:7px;min-width:0}
+.app main .studio-page .studio-bars button {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);width:100%;text-align:left;
+  gap:7px 12px; align-items:center; overflow-wrap:anywhere;
+}
+.studio-bars strong {text-align:right;font-variant-numeric:tabular-nums}
+.studio-bars i {grid-column:1/-1;background:#30404a;border-radius:6px;overflow:hidden;height:5px}
+.studio-bars em {display:block;background:var(--tone);height:100%;border-radius:6px;transform-origin:left}
+.studio-bars button[aria-pressed=false] em {opacity:.55}
+.app main .studio-page .lab-period {font-size:13px;border-inline-start:2px solid var(--tone);padding-left:12px}
+.app main .studio-page .lab-head .eyebrow {color:var(--tone)}
+.app main .studio-page .lab-history {border:1px solid #30414b;border-radius:17px}
+.app main .studio-page[data-view="Products"] .lab-box {border-top:2px solid var(--tone)}
+.app main .studio-page[data-view="Market Intelligence"] .market-stage {background:radial-gradient(ellipse at center,#164041,#0c131d)}
+.app main .studio-page[data-view="Sales"] .lab-history svg {background:repeating-linear-gradient(0deg,#233446 0 1px,transparent 1px 25%);margin-top:12px}
+.app main .studio-page[data-view="Finance"] details {background:#121b22;border-radius:14px;padding:12px}
+.app main .studio-page .studio-plans article {display:flex;flex-direction:column;align-items:start;gap:10px;overflow-wrap:anywhere}
+.studio-plans .plan-notes {padding-left:12px;border-left:2px solid var(--tone)}
+.studio-plans button {margin-top:auto}
+.app main .studio-page #report-copy {height:400px;padding:22px;line-height:1.8;background:#101921;border-top:3px solid var(--tone);font-family:inherit}
+.app main .studio-page summary {cursor:pointer;min-height:44px;padding:10px 0;color:var(--tone)}
+@media(prefers-reduced-motion:no-preference){
+ .studio {animation:studioEnter .32s ease-out backwards}
+ .studio-bars em {animation:studioDraw .55s ease-out backwards;transition:width .3s ease}
+}
+@keyframes studioEnter {from{opacity:0;transform:translateY(6px)}}
+@keyframes studioDraw {from{transform:scaleX(0)}}
+@media(max-width:1100px){
+ .app main .studio-page .studio {grid-template-columns:minmax(0,1fr)}
+ .app main .studio-page .studio-copy h3 {margin-top:12px}
+}
+@media(max-width:540px){
+ .app main .studio-page .studio {padding:14px}
+ .app main .studio-page .studio-bars button {font-size:12px;padding:10px}
+ .app main .studio-page .lab-fields {grid-template-columns:minmax(0,1fr)}
+ .studio-page .lab-head {overflow-wrap:anywhere}
+}
+}
