@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -35,7 +36,6 @@ import {
 
 import {
   getDashboard,
-  getMarketIntelligence,
   getSales,
   seedDemo,
   login,
@@ -46,6 +46,7 @@ import {
 
 import type {
   Dashboard,
+  Recommendation,
   MarketIntelligence,
   Product,
   SalesData,
@@ -59,18 +60,6 @@ type Page =
   | "Finance"
   | "Strategies"
   | "Reports";
-
-type PhoenixSignalLevel =
-  | "positive"
-  | "attention"
-  | "risk";
-
-type PhoenixSignal = {
-  title: string;
-  body: string;
-  level: PhoenixSignalLevel;
-  icon: ReactNode;
-};
 
 const GEO_URL =
   "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
@@ -278,6 +267,7 @@ function LoginPage({
 
         <form onSubmit={submit}>
           <label
+            htmlFor="phoenix-username"
             style={{
               display: "block",
               marginBottom: "7px",
@@ -296,6 +286,8 @@ function LoginPage({
                 event.target.value
               )
             }
+            id="phoenix-username"
+            required
             autoComplete="username"
             placeholder="Username"
             disabled={loading}
@@ -314,6 +306,7 @@ function LoginPage({
           />
 
           <label
+            htmlFor="phoenix-password"
             style={{
               display: "block",
               marginBottom: "7px",
@@ -333,6 +326,8 @@ function LoginPage({
                 event.target.value
               )
             }
+            id="phoenix-password"
+            required
             autoComplete="current-password"
             placeholder="Password"
             disabled={loading}
@@ -453,6 +448,7 @@ function App() {
   /* ========================================================= */
 
   useEffect(() => {
+    let cancelled = false;
     const checkAuth = async () => {
       const token =
         localStorage.getItem(
@@ -468,16 +464,20 @@ function App() {
         const currentUser =
           await getMe();
 
-        setUser(currentUser);
+        if (!cancelled) setUser(currentUser);
       } catch {
+        if (cancelled) return;
         logout();
         setUser(null);
       } finally {
-        setAuthChecking(false);
+        if (!cancelled) setAuthChecking(false);
       }
     };
 
     checkAuth();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
 
@@ -513,7 +513,11 @@ function App() {
   /* LOGOUT */
   /* ========================================================= */
 
+  const requestId = useRef(0);
+
   const handleLogout = () => {
+    requestId.current++;
+    setLoading(false);
     logout();
 
     setUser(null);
@@ -529,71 +533,70 @@ function App() {
   /* DATA */
   /* ========================================================= */
 
-  const refresh = async () => {
+  const hasProAccess =
+    user?.plan === "Pro" ||
+    user?.role === "admin" || user?.role === "super_admin";
+
+  const loadData = async (seed: boolean) => {
+    if (!user) return;
+    const id = ++requestId.current;
     try {
       setLoading(true);
       setError("");
-
-      const [
-        dashboard,
-        market,
-        sales,
-      ] = await Promise.all([
-        getDashboard(),
-        getMarketIntelligence(),
-        getSales(),
-      ]);
-
+      if (seed) await seedDemo();
+      if (id !== requestId.current) return;
+      const dashboard = await getDashboard();
+      if (id !== requestId.current) return;
       setData(dashboard);
-      setMarketData(market);
-      setSalesData(sales);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load Phoenix data."
+      setMarketData(
+        hasProAccess
+          ? dashboard.market_intelligence ?? null
+          : null
       );
+      if (hasProAccess) {
+        setSalesData(null);
+        try {
+          const sales = await getSales();
+          if (id === requestId.current) {
+            setSalesData(sales);
+          }
+        } catch {
+          if (id === requestId.current) {
+            setError(
+              "Sales could not be refreshed. The dashboard is still available."
+            );
+          }
+        }
+      } else {
+        setSalesData(null);
+      }
+    } catch (err) {
+      if (id === requestId.current) {
+        setData(null);
+        setSalesData(null);
+        setMarketData(null);
+        setError(
+          seed
+            ? "Demo setup or refresh failed. Check the database and refresh."
+            : "Unable to load Phoenix data. Refresh or sign in again."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   };
 
-
-  /* ========================================================= */
-  /* DEMO */
-  /* ========================================================= */
-
-  const startDemo = async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      await seedDemo();
-
-      const [
-        dashboard,
-        market,
-        sales,
-      ] = await Promise.all([
-        getDashboard(),
-        getMarketIntelligence(),
-        getSales(),
-      ]);
-
-      setData(dashboard);
-      setMarketData(market);
-      setSalesData(sales);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to start demo data."
-      );
-    } finally {
-      setLoading(false);
+  const refresh = () => loadData(false);
+  const startDemo = () => {
+    if (
+      !data?.system?.can_seed_demo ||
+      user?.role !== "super_admin"
+    ) {
+      setError("Demo data is unavailable for this account or database.");
+      return;
     }
+    return loadData(true);
   };
-
 
   /* ========================================================= */
   /* LOAD AFTER LOGIN */
@@ -646,15 +649,8 @@ function App() {
   /* PLAN / ROLE */
   /* ========================================================= */
 
-  const isStarter =
-    user.plan === "Starter";
-
-  const isAdmin =
-    user.role === "admin" ||
-    user.role === "super_admin";
-
   const allowedPages: Page[] =
-    isStarter && !isAdmin
+    !hasProAccess
       ? ["Overview"]
       : [
           "Overview",
@@ -688,7 +684,7 @@ function App() {
     data?.finance;
 
   const recommendations =
-    data?.recommendations ?? [];
+    data?.intelligence?.signals ?? [];
 
 
   /* ========================================================= */
@@ -824,17 +820,13 @@ function App() {
               />
             </button>
 
+            {data?.system?.mode === "DEMO MODE" && <span>DEMO MODE</span>}
 
-            <button
-              type="button"
-              onClick={startDemo}
-              disabled={loading}
-            >
-              {loading
-                ? "Loading..."
-                : "Demo Data"}
-            </button>
-
+            {data?.system?.can_seed_demo && user.role === "super_admin" && (
+              <button type="button" onClick={startDemo} disabled={loading}>
+                Demo Data
+              </button>
+            )}
 
             <button
               type="button"
@@ -847,8 +839,7 @@ function App() {
         </header>
 
 
-        {isStarter &&
-          !isAdmin && (
+        {!hasProAccess && (
             <div
               style={{
                 marginBottom:
@@ -876,7 +867,7 @@ function App() {
 
 
         {error && (
-          <div className="error">
+          <div className="error" role="alert">
 
             <strong>
               Phoenix connection
@@ -913,9 +904,6 @@ function App() {
             data={marketData}
             loading={loading}
             refresh={refresh}
-            startDemo={
-              startDemo
-            }
           />
         )}
 
@@ -926,9 +914,6 @@ function App() {
             products={products}
             loading={loading}
             refresh={refresh}
-            startDemo={
-              startDemo
-            }
           />
         )}
 
@@ -941,9 +926,6 @@ function App() {
             }
             loading={loading}
             refresh={refresh}
-            startDemo={
-              startDemo
-            }
           />
         )}
 
@@ -954,9 +936,6 @@ function App() {
             finance={finance}
             loading={loading}
             refresh={refresh}
-            startDemo={
-              startDemo
-            }
           />
         )}
 
@@ -978,9 +957,6 @@ function App() {
             data={data}
             loading={loading}
             refresh={refresh}
-            startDemo={
-              startDemo
-            }
           />
         )}
 
@@ -1003,242 +979,162 @@ function App() {
 
 
 /* ========================================================= */
-/* PHOENIX SIGNAL ENGINE */
-/* ========================================================= */
-
-function buildPhoenixSignals(
-  products: Product[],
-  finance: Dashboard["finance"],
-  recommendations: Dashboard["recommendations"],
-  marketData: MarketIntelligence | null
-): PhoenixSignal[] {
-  const signals: PhoenixSignal[] = [];
-
-  const recommendationSignals =
-    (recommendations ?? []).map(
-      (recommendation) => {
-        const level =
-          recommendation.level?.toLowerCase();
-
-        let signalLevel: PhoenixSignalLevel =
-          "attention";
-
-        if (
-          level === "high" ||
-          level === "critical" ||
-          level === "risk"
-        ) {
-          signalLevel = "risk";
-        } else if (
-          level === "low" ||
-          level === "positive" ||
-          level === "good"
-        ) {
-          signalLevel = "positive";
-        }
-
-        return {
-          title:
-            recommendation.title,
-          body:
-            recommendation.body,
-          level: signalLevel,
-          icon:
-            signalLevel === "risk" ? (
-              <AlertTriangle size={18} />
-            ) : signalLevel ===
-              "positive" ? (
-              <CheckCircle2 size={18} />
-            ) : (
-              <Activity size={18} />
-            ),
-        };
-      }
-    );
-
-  signals.push(
-    ...recommendationSignals
-  );
-
-  const profitableProducts =
-    products.filter(
-      (product) =>
-        product.growth_percent != null
-    );
-
-  const strongestGrowth =
-    profitableProducts.length > 0
-      ? [...profitableProducts].sort(
-          (a, b) =>
-            (b.growth_percent ?? 0) -
-            (a.growth_percent ?? 0)
-        )[0]
-      : null;
-
-  if (
-    strongestGrowth &&
-    (strongestGrowth.growth_percent ?? 0) >
-      10
-  ) {
-    signals.push({
-      title:
-        `${strongestGrowth.product} shows strong growth`,
-      body:
-        `${strongestGrowth.product} is currently showing ${strongestGrowth.growth_percent!.toFixed(
-          1
-        )}% growth. Phoenix detects positive product momentum.`,
-      level: "positive",
-      icon: (
-        <TrendingUp size={18} />
-      ),
-    });
-  }
-
-  const lowInventoryProduct =
-    products
-      .filter(
-        (product) =>
-          product.inventory != null
-      )
-      .sort(
-        (a, b) =>
-          (a.inventory ?? 0) -
-          (b.inventory ?? 0)
-      )[0];
-
-  if (
-    lowInventoryProduct &&
-    (lowInventoryProduct.inventory ?? 0) <=
-      10
-  ) {
-    signals.push({
-      title:
-        "Inventory requires attention",
-      body:
-        `${lowInventoryProduct.product} has only ${lowInventoryProduct.inventory} units available. Phoenix recommends reviewing inventory before demand increases.`,
-      level: "attention",
-      icon: (
-        <Package size={18} />
-      ),
-    });
-  }
-
-  const weakMarginProduct =
-    products
-      .filter(
-        (product) =>
-          product.margin_percent !=
-          null
-      )
-      .sort(
-        (a, b) =>
-          (a.margin_percent ?? 999) -
-          (b.margin_percent ?? 999)
-      )[0];
-
-  if (
-    weakMarginProduct &&
-    (weakMarginProduct.margin_percent ??
-      100) < 15
-  ) {
-    signals.push({
-      title:
-        "Low product margin detected",
-      body:
-        `${weakMarginProduct.product} currently has a margin of ${weakMarginProduct.margin_percent!.toFixed(
-          1
-        )}%. Phoenix flags this as a profitability risk.`,
-      level: "risk",
-      icon: (
-        <AlertTriangle size={18} />
-      ),
-    });
-  }
-
-  if (
-    finance?.profit?.value != null &&
-    finance.profit.value < 0
-  ) {
-    signals.push({
-      title:
-        "Current period is unprofitable",
-      body:
-        `Phoenix detects a negative profit of ${money(
-          finance.profit.value
-        )} for the current financial period.`,
-      level: "risk",
-      icon: (
-        <AlertTriangle size={18} />
-      ),
-    });
-  }
-
-  if (
-    finance?.profit?.value != null &&
-    finance.profit.value >= 0 &&
-    finance.profit_margin?.value !=
-      null &&
-    finance.profit_margin.value >= 20
-  ) {
-    signals.push({
-      title:
-        "Healthy profitability detected",
-      body:
-        `Phoenix currently detects a profit margin of ${finance.profit_margin.value.toFixed(
-          1
-        )}%, indicating a strong profitability signal.`,
-      level: "positive",
-      icon: (
-        <CheckCircle2 size={18} />
-      ),
-    });
-  }
-
-  const strongestMarket =
-    marketData?.countries?.length
-      ? [...marketData.countries].sort(
-          (a, b) =>
-            b.opportunity_score -
-            a.opportunity_score
-        )[0]
-      : null;
-
-  if (
-    strongestMarket &&
-    strongestMarket.opportunity_score >=
-      70
-  ) {
-    signals.push({
-      title:
-        `${strongestMarket.country} is a strong market opportunity`,
-      body:
-        `Phoenix currently assigns ${strongestMarket.opportunity_score.toFixed(
-          1
-        )} opportunity score to ${strongestMarket.country}, with ${strongestMarket.best_product} as the leading product.`,
-      level: "positive",
-      icon: (
-        <Globe2 size={18} />
-      ),
-    });
-  }
-
-  const uniqueSignals =
-    signals.filter(
-      (signal, index, array) =>
-        array.findIndex(
-          (item) =>
-            item.title ===
-            signal.title
-        ) === index
-    );
-
-  return uniqueSignals.slice(0, 5);
-}
-
-
-/* ========================================================= */
 /* OVERVIEW */
 /* ========================================================= */
+
+const evidenceLabels: Record<string, string> = {
+  currencies: "Order currencies",
+  missing: "Missing records",
+  profit_eur: "Period result",
+  margin_pct: "Margin",
+  threshold_pct: "Threshold",
+  units: "Available units",
+  threshold: "Stock threshold",
+  growth_pct: "Change in units sold",
+  previous_units: "Previous window",
+  recent_units: "Recent window",
+  samples_per_window: "Snapshots per window",
+};
+
+const costLabels: Record<string, string> = {
+  product_cost: "Product costs",
+  marketing_spend: "Marketing spend",
+  other_costs: "Other costs",
+  currency: "Currency consistency",
+};
+
+function formatEvidence(
+  key: string,
+  value: unknown
+): string {
+  if (Array.isArray(value)) {
+    const labels = value
+      .filter(
+        (item): item is string =>
+          typeof item === "string" && item.trim().length > 0
+      )
+      .map((item) => costLabels[item] ?? item);
+
+    return labels.length
+      ? labels.join(", ")
+      : "Details unavailable";
+  }
+
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "Unknown";
+  }
+
+  if (key === "profit_eur") {
+    return new Intl.NumberFormat("de-DE", {
+      style: "currency",
+      currency: "EUR",
+    }).format(value);
+  }
+
+  const formatted = new Intl.NumberFormat("de-DE", {
+    maximumFractionDigits: 2,
+  }).format(value);
+
+  if (key.endsWith("_pct")) {
+    return formatted + "%";
+  }
+
+  if (key === "previous_units" || key === "recent_units") {
+    return formatted + " units";
+  }
+
+  return formatted;
+}
+
+function SignalEvidence({
+  signal,
+  source,
+  period,
+}: {
+  signal: Recommendation;
+  source?: "INTERNAL" | "DEMO";
+  period?: {
+    start: string;
+    end: string;
+  };
+}) {
+  const evidence = Object.entries(signal.evidence ?? {});
+  const productRule = signal.id.includes(":");
+  const sourceLabel =
+    source === "DEMO"
+      ? "Synthetic demo data"
+      : source === "INTERNAL"
+        ? "Internal records"
+        : "Source unavailable";
+
+  return (
+    <details
+      style={{
+        marginTop: 10,
+        fontSize: 13,
+        lineHeight: 1.55,
+        overflowWrap: "anywhere",
+      }}
+    >
+      <summary
+        style={{
+          cursor: "pointer",
+          color: "#b5c8e1",
+          paddingBlock: 5,
+        }}
+      >
+        Evidence and priority
+      </summary>
+      <dl
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
+          gap: "6px 12px",
+          marginBlock: 10,
+        }}
+      >
+        <dt>Source</dt>
+        <dd style={{ margin: 0 }}>{sourceLabel}</dd>
+        <dt>Review priority</dt>
+        <dd style={{ margin: 0 }}>
+          {signal.priority} / 100
+        </dd>
+        {!productRule && period && (
+          <>
+            <dt>Finance period</dt>
+            <dd style={{ margin: 0 }}>
+              {period.start === period.end
+                ? period.start
+                : period.start + " – " + period.end}
+            </dd>
+          </>
+        )}
+        {evidence.map(([key, value]) => (
+          <div
+            key={key}
+            style={{ display: "contents" }}
+          >
+            <dt>{evidenceLabels[key] ?? key}</dt>
+            <dd style={{ margin: 0 }}>
+              {formatEvidence(key, value)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {productRule && (
+        <p>
+          Product signals use the latest available records.
+          Growth comparisons assume regularly spaced snapshots.
+        </p>
+      )}
+      <p>
+        Priority determines review order. It does not estimate
+        probability or financial impact. No action has been taken.
+      </p>
+    </details>
+  );
+}
+
 
 function OverviewPage({
   data,
@@ -1250,28 +1146,14 @@ function OverviewPage({
   data: Dashboard | null;
   products: Product[];
   finance: Dashboard["finance"];
-  recommendations: Dashboard["recommendations"];
+  recommendations: NonNullable<Dashboard["intelligence"]>["signals"];
   marketData: MarketIntelligence | null;
 }) {
-  const signals = useMemo(
-    () =>
-      buildPhoenixSignals(
-        products,
-        finance,
-        recommendations,
-        marketData
-      ),
-    [
-      products,
-      finance,
-      recommendations,
-      marketData,
-    ]
-  );
+  const signals = recommendations.slice(0, 5);
 
   const strongestProduct =
     products.length > 0
-      ? [...products].sort(
+      ? products.filter(p => p.phoenix_score != null).sort(
           (a, b) =>
             (b.phoenix_score ?? 0) -
             (a.phoenix_score ?? 0)
@@ -1279,7 +1161,7 @@ function OverviewPage({
       : null;
 
   const strongestMarket =
-    marketData?.countries?.length
+    marketData?.mode !== "DEMO" && marketData?.countries?.length
       ? [...marketData.countries].sort(
           (a, b) =>
             b.opportunity_score -
@@ -1318,7 +1200,7 @@ function OverviewPage({
         <div className="status-card">
           <span className="online-dot" />
 
-          SYSTEM ONLINE
+          {data ? "DASHBOARD READY" : "AWAITING DATA"}
 
           <small>
             {data?.system?.mode ??
@@ -1385,20 +1267,21 @@ function OverviewPage({
 
           <div className="phoenix-signals-status">
             <span className="online-dot" />
-            ANALYZING
+            {data?.intelligence ? `ENGINE V${data.intelligence.version} · ${data.intelligence.source}` : "PENDING"}
           </div>
         </div>
 
         {signals.length > 0 ? (
           <div className="phoenix-signals-list">
             {signals.map(
-              (signal, index) => (
+              (signal) => (
                 <div
-                  className={`phoenix-signal ${signal.level}`}
-                  key={`${signal.title}-${index}`}
+                  className={`phoenix-signal ${signal.kind}`}
+                  key={signal.id}
                 >
                   <div className="phoenix-signal-icon">
-                    {signal.icon}
+                    {signal.kind === "risk" ? <AlertTriangle size={18} /> :
+                      signal.kind === "positive" ? <CheckCircle2 size={18} /> : <Activity size={18} />}
                   </div>
 
                   <div className="phoenix-signal-content">
@@ -1408,10 +1291,10 @@ function OverviewPage({
                       </strong>
 
                       <span>
-                        {signal.level ===
+                        {signal.kind ===
                         "positive"
                           ? "POSITIVE"
-                          : signal.level ===
+                          : signal.kind ===
                             "risk"
                           ? "RISK"
                           : "ATTENTION"}
@@ -1419,8 +1302,13 @@ function OverviewPage({
                     </div>
 
                     <p>
-                      {signal.body}
+                      {signal.body} {signal.review}
                     </p>
+                    <SignalEvidence
+                      signal={signal}
+                      source={data?.intelligence?.source}
+                      period={finance?.period}
+                    />
                   </div>
 
                   <ArrowUpRight
@@ -1439,14 +1327,11 @@ function OverviewPage({
 
             <div>
               <strong>
-                No critical signals detected
+                No signals available
               </strong>
 
               <p>
-                Phoenix currently has no
-                major business signals
-                requiring immediate
-                attention.
+                Check data coverage before drawing conclusions.
               </p>
             </div>
           </div>
@@ -1682,12 +1567,10 @@ function MarketIntelligencePage({
   data,
   loading,
   refresh,
-  startDemo,
 }: {
   data: MarketIntelligence | null;
   loading: boolean;
   refresh: () => void;
-  startDemo: () => void;
 }) {
   const countries =
     data?.countries ?? [];
@@ -1701,7 +1584,7 @@ function MarketIntelligencePage({
         )[0]
       : null;
 
-  if (!data) {
+  if (!data || !countries.length) {
     return (
       <div className="market-page">
         <section className="panel empty">
@@ -1712,13 +1595,6 @@ function MarketIntelligencePage({
             available yet.
           </p>
 
-          <button
-            type="button"
-            onClick={startDemo}
-            disabled={loading}
-          >
-            Start Demo Data
-          </button>
 
           <button
             type="button"
@@ -1764,7 +1640,7 @@ function MarketIntelligencePage({
 
           <div>
             <strong>
-              INTELLIGENCE ONLINE
+              {data.mode === "DEMO" ? "DEMO DATA" : "MARKET DATA"}
             </strong>
 
             <small>
@@ -2067,7 +1943,7 @@ function MarketIntelligencePage({
             </p>
 
             <h2>
-              Live market intelligence
+              {data.mode === "DEMO" ? "Sample market indicators" : "Market intelligence"}
             </h2>
 
             <p className="panel-description">
@@ -2080,7 +1956,7 @@ function MarketIntelligencePage({
 
           <div className="live-badge">
             <span className="online-dot" />
-            ANALYZING
+            {data.mode === "DEMO" ? "DEMO DATA" : "MARKET DATA"}
           </div>
         </div>
 
@@ -2265,6 +2141,7 @@ function getCountryCoordinates(
     PL: [19.1, 52.1],
     TR: [35.2, 39],
     AE: [54.3, 24.4],
+    SA: [45.08, 23.89],
     CA: [-106.3, 56.1],
     AU: [133.8, -25.3],
     JP: [138.2, 36.2],
@@ -2287,12 +2164,10 @@ function ProductsPage({
   products,
   loading,
   refresh,
-  startDemo,
 }: {
   products: Product[];
   loading: boolean;
   refresh: () => void;
-  startDemo: () => void;
 }) {
   const [search, setSearch] =
     useState("");
@@ -2328,18 +2203,9 @@ function ProductsPage({
         </h2>
 
         <p>
-          Start the demo to load
-          Phoenix product
-          intelligence.
+          Refresh once data is available.
         </p>
 
-        <button
-          type="button"
-          onClick={startDemo}
-          disabled={loading}
-        >
-          Start Demo Data
-        </button>
 
         <button
           type="button"
@@ -2412,6 +2278,7 @@ function ProductsPage({
                       .value
                   )
                 }
+                aria-label="Search products"
                 placeholder="Search products..."
                 style={{
                   background:
@@ -2517,12 +2384,10 @@ function SalesPage({
   salesData,
   loading,
   refresh,
-  startDemo,
 }: {
   salesData: SalesData | null;
   loading: boolean;
   refresh: () => void;
-  startDemo: () => void;
 }) {
   const summary =
     salesData?.summary;
@@ -2550,7 +2415,7 @@ function SalesPage({
         )[0]
       : null;
 
-  if (!salesData) {
+  if (!salesData || !summary) {
     return (
       <div className="sales-page">
         <section className="panel sales-empty">
@@ -2568,21 +2433,9 @@ function SalesPage({
 
           <p>
             No sales data is
-            available yet. Start
-            the demo to load
-            Phoenix sales
-            intelligence.
+            available yet.
           </p>
 
-          <button
-            type="button"
-            onClick={startDemo}
-            disabled={loading}
-          >
-            {loading
-              ? "Loading..."
-              : "Start Demo Data"}
-          </button>
 
           <button
             type="button"
@@ -3070,12 +2923,10 @@ function FinancePage({
   finance,
   loading,
   refresh,
-  startDemo,
 }: {
   finance: Dashboard["finance"];
   loading: boolean;
   refresh: () => void;
-  startDemo: () => void;
 }) {
   if (!finance) {
     return (
@@ -3087,18 +2938,9 @@ function FinancePage({
         </h2>
 
         <p>
-          Start the demo to load
-          Phoenix financial
-          intelligence.
+          Refresh once data is available.
         </p>
 
-        <button
-          type="button"
-          onClick={startDemo}
-          disabled={loading}
-        >
-          Start Demo Data
-        </button>
 
         <button
           type="button"
@@ -3362,12 +3204,10 @@ function ReportsPage({
   data,
   loading,
   refresh,
-  startDemo,
 }: {
   data: Dashboard | null;
   loading: boolean;
   refresh: () => void;
-  startDemo: () => void;
 }) {
   const report =
     data?.daily_report;
@@ -3379,7 +3219,7 @@ function ReportsPage({
     data?.products ?? [];
 
   const recommendations =
-    data?.recommendations ?? [];
+    data?.intelligence?.signals ?? [];
 
   const market =
     data?.market_intelligence;
@@ -3403,22 +3243,9 @@ function ReportsPage({
           <p>
             Phoenix has no report
             data available yet.
-            Start the demo to
-            generate your first
-            business intelligence
-            report.
           </p>
 
           <div className="reports-empty-actions">
-            <button
-              type="button"
-              onClick={startDemo}
-              disabled={loading}
-            >
-              {loading
-                ? "Generating..."
-                : "Generate Demo Report"}
-            </button>
 
             <button
               type="button"
@@ -3453,7 +3280,7 @@ function ReportsPage({
 
   const bestProduct =
     products.length > 0
-      ? [...products].sort(
+      ? products.filter(p => p.phoenix_score != null).sort(
           (a, b) =>
             (b.phoenix_score ?? 0) -
             (a.phoenix_score ?? 0)
@@ -3462,7 +3289,7 @@ function ReportsPage({
 
   const strongestProduct =
     products.length > 0
-      ? [...products].sort(
+      ? products.filter(p => p.growth_percent != null).sort(
           (a, b) =>
             (b.growth_percent ?? 0) -
             (a.growth_percent ?? 0)
@@ -3470,7 +3297,7 @@ function ReportsPage({
       : null;
 
   const strongestMarket =
-    market?.countries?.length
+    market?.mode !== "DEMO" && market?.countries?.length
       ? [...market.countries].sort(
           (a, b) =>
             b.opportunity_score -
@@ -4041,10 +3868,13 @@ function ReportsPage({
                       </div>
 
                       <p>
-                        {
-                          recommendation.body
-                        }
+                        {recommendation.body} {recommendation.review}
                       </p>
+                      <SignalEvidence
+                        signal={recommendation}
+                        source={data?.intelligence?.source}
+                        period={finance?.period}
+                      />
                     </div>
 
                     <ArrowUpRight
@@ -4062,16 +3892,11 @@ function ReportsPage({
 
             <div>
               <strong>
-                No critical
-                recommendations
+                No recommendations available
               </strong>
 
               <p>
-                Phoenix currently has
-                no major
-                recommendations
-                requiring immediate
-                attention.
+                Review the available metrics and data quality.
               </p>
             </div>
           </div>
