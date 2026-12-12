@@ -842,6 +842,7 @@ def market_intelligence(
             "competition_index": 54.0,
             "growth_index": 64.0,
         },
+    ]
 
     return {
         "mode": "DEMO",
@@ -849,7 +850,8 @@ def market_intelligence(
         "countries": countries,
         "count": len(countries),
     }
-]
+
+
 
 # =========================================================
 # DASHBOARD / OVERVIEW
