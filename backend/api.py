@@ -849,10 +849,7 @@ def market_intelligence(
         "countries": countries,
         "count": len(countries),
     }
-
-
-    ]
-
+]
 
 # =========================================================
 # DASHBOARD / OVERVIEW
