@@ -27,6 +27,20 @@ export interface Finance {
 }
 
 export interface Product {
+  product_id?: number;
+  previous_units?: number | null;
+  recent_units?: number | null;
+  score_details?: {
+    version: string;
+    start: string | null;
+    end: string | null;
+    daily_units?: number[];
+    stock_days?: number | null;
+    weights: Record<string, number>;
+    components: Record<string, number>;
+    unavailable_reasons: string[];
+    scale_blockers: string[];
+  };
   product: string;
   phoenix_score?: number | null;
   investment_score?: number | null;
@@ -50,6 +64,7 @@ export interface Intelligence {
 }
 
 export interface Recommendation {
+  window?: { start: string; end: string };
   id: string;
   kind: "positive" | "risk" | "attention";
   review: string;
