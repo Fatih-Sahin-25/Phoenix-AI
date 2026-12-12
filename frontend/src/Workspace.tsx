@@ -1,0 +1,191 @@
+import { useEffect, useState } from "react";
+import { authRequest } from "./api";
+import type { Dashboard } from "./types";
+import { Finance, Markets, Products, Sales, Stats } from "./AnalysisPanels";
+import { eur, fmt, goals, initial, outcomes, periods, readMemory, reportText, risks, saveFile,
+         type Entry, type Memory, type Profile, type Review } from "./analysis";
+import "./workspace.css";
+
+type Props={user:number; page:string; dashboard:Dashboard|null};
+const empty:Memory={profile:initial, entries:[]};
+
+function Teach({owner,memory,update}:{owner:number;memory:Memory;update:(next:Memory)=>void}){
+  const [message,setMessage]=useState("");
+  const profile=memory.profile;
+  const [candidate,preview]=useState<Memory|null>(null);
+  const [reset,ask]=useState(false);
+  const [transfer,write]=useState("");
+  const serialized=JSON.stringify({version:1,owner,...memory},null,2);
+  function stage(text:string) {
+    preview(null);
+    try {
+      if(text.length > 500000) throw Error();
+      preview(readMemory(text,owner));
+      setMessage("");
+    } catch { setMessage("Invalid text or different account. Memory unchanged."); }
+  }
+  return <section className="lab-box">
+    <h3>Teach Phoenix</h3>
+    <p>These are planning preferences for this session. They influence priorities and constraints. No transactions are authorized.</p>
+    <form key={JSON.stringify(profile)} onSubmit={e=>{
+      e.preventDefault();const f=new FormData(e.currentTarget);
+      const next:Profile={goal:String(f.get("goal")),risk:String(f.get("risk")),
+        target_margin:Number(f.get("target")),capital:f.get("capital")===""?null:Number(f.get("capital"))};
+      update({...memory,profile:next});setMessage("Preferences applied.");
+    }}>
+      <div className="lab-fields">
+        <label>Primary goal<select name="goal" defaultValue={profile.goal}>{goals.map(v=><option key={v}>{v}</option>)}</select></label>
+        <label>Risk tolerance<select name="risk" defaultValue={profile.risk}>{risks.map(v=><option key={v}>{v}</option>)}</select></label>
+        <label>Capital ceiling (€)<input type="number" step=".01" min="0" max="10000000000" name="capital" placeholder="Unknown" defaultValue={profile.capital??""}/></label>
+        <label>Target margin (%)<input type="number" required min="0" max="100" step=".1" name="target" defaultValue={profile.target_margin}/></label>
+        <button>Apply preferences</button>
+      </div>
+    </form>
+    <h3>Business Memory</h3>
+    <p>Export before refreshing the browser or signing out. Files are unencrypted. Keep them private and use synthetic data only. Notes stay on this device.</p>
+    <div className="lab-head">
+      <button onClick={()=>saveFile("phoenix-memory.json",serialized)}>Export memory</button>
+      <label>Import memory<input type="file" accept=".json" onChange={async e=>{
+        const file=e.target.files?.[0];e.target.value="";preview(null);
+        if(!file)return;
+        try{if(file.size>500000)throw Error();preview(readMemory(await file.text(),owner));setMessage("");}
+        catch{setMessage("Invalid file or different account. Memory unchanged.");}
+      }}/></label>
+      <button onClick={()=>ask(!reset)}>Reset memory</button>
+    </div>
+    <details><summary>Transfer as text on iPad</summary>
+      <p>Copy your session to a private note. To restore, paste the complete JSON and preview before replacing.</p>
+      <div className="lab-head">
+        <button onClick={async()=>{
+          write(serialized);preview(null);
+          try{await navigator.clipboard.writeText(serialized);setMessage("Memory copied.");}
+          catch{requestAnimationFrame(()=>{const box=document.querySelector<HTMLTextAreaElement>("#memory-text");box?.focus();box?.select();});setMessage("Choose Copy in the text menu.");}
+        }}>Copy memory</button>
+        <button onClick={()=>stage(transfer)}>Preview pasted memory</button>
+      </div>
+      <textarea id="memory-text" aria-label="Memory JSON" value={transfer}
+        onChange={e=>{write(e.target.value);preview(null);}} maxLength={500000}/>
+    </details>
+    {candidate&&<div>Replace this session with {candidate.entries.length} entries and imported preferences?
+      <button onClick={()=>{update(candidate);write("");preview(null);setMessage("Memory restored.");}}>Confirm import</button>
+      <button onClick={()=>preview(null)}>Cancel</button></div>}
+    {reset&&<button onClick={()=>{update(empty);write("");ask(false);preview(null);setMessage("Session cleared.");}}>Confirm reset</button>}
+    <p role="status">{message}</p>
+  </section>;
+}
+
+function Library({memory,update}:{memory:Memory;update:(m:Memory)=>void}){
+  const [category,choose]=useState("all");
+  const entries=memory.entries;
+  const change=(i:number,fields:Partial<Entry>)=>update({...memory,entries:entries.map((e,j)=>i===j?{...e,...fields}:e)});
+  return <section className="lab-box">
+    <div className="lab-head"><h3>Strategy Library · {entries.length}/100</h3>
+      <select aria-label="Strategy category" value={category} onChange={e=>choose(e.target.value)}>
+        <option value="all">All categories</option>{[...new Set(entries.map(e=>e.id))].map(id=><option key={id}>{id}</option>)}
+      </select>
+    </div>
+    <p>Outcomes are your own assessments. The most recent evaluated outcome per category informs future reviews.</p>
+    {!entries.length&&<p>Save a recommendation below to track its result.</p>}
+    {entries.map((e,i)=>category!=="all"&&category!==e.id?null:<article key={i}>
+      <strong>{e.title} · {e.date}</strong><p>{e.action}</p>
+      <div className="lab-head"><label>Outcome<select value={e.outcome} onChange={event=>change(i,{outcome:event.target.value})}>
+        {outcomes.map(o=><option key={o}>{o}</option>)}</select></label>
+        <label>Evidence or lesson<input maxLength={500} value={e.note} onChange={event=>change(i,{note:event.target.value})}/></label>
+      </div>
+    </article>)}
+  </section>;
+}
+
+function Advisor({data:d}:{data:Review}){
+  const answers:Record<string,string>={
+    "What should I review first?":d.plans[0].reason+" "+d.plans[0].action,
+    "What limits these results?":d.current.missing.length?"Check "+d.current.missing.join(", "):
+      "Recorded categories are present. Verify unrecorded charges, taxes and refunds separately.",
+    "Which stock needs review?":d.products.filter(p=>["Out of stock","Short coverage","Review overstock"].includes(p.risk))
+      .map(p=>p.title+" · "+p.risk).join(" / ")||"No confirmed stock warnings. Check coverage before relying on this.",
+    "How did profit change?":d.changes.profit==null?"Both periods need verifiable profit.":eur(d.changes.profit)+" versus the comparison period.",
+  };
+  const [question,ask]=useState(Object.keys(answers)[0]);
+  return <section className="lab-box">
+    <div className="lab-head"><h3>Ask Phoenix</h3><select aria-label="Question" value={question} onChange={e=>ask(e.target.value)}>
+      {Object.keys(answers).map(q=><option key={q}>{q}</option>)}</select></div>
+    <p aria-live="polite">{answers[question]}</p>
+    <small>Local rules · no language model or external requests. Current stock is independent of the report period.</small>
+  </section>;
+}
+
+export default function Workspace({user,page,dashboard}:Props) {
+  const [period,choose]=useState<keyof typeof periods>("7d");
+  const [closed,close]=useState(false);
+  const [memory,update]=useState<Memory>(empty);
+  const [result,set]=useState<{key:string;dashboard:Dashboard;data:Review}|null>(null);
+  const [failed,fail]=useState(false);
+  const [retry,again]=useState(0);
+  const [notice,notify]=useState("");
+  const evaluated=new Map<string,string>();
+  for (const e of memory.entries) if(["Worked","Failed"].includes(e.outcome)&&!evaluated.has(e.id)) evaluated.set(e.id,e.outcome);
+  const worked=[...evaluated].filter(([,v])=>v==="Worked").map(([k])=>k);
+  const avoid=[...evaluated].filter(([,v])=>v==="Failed").map(([k])=>k);
+  const key=JSON.stringify({...memory.profile,period,closed,avoid,worked});
+  const visible=page!=="Overview";
+  useEffect(()=>{
+    if(!dashboard||!visible)return;
+    const controller=new AbortController();
+    fail(false);
+    authRequest<Review>("/api/analysis",{method:"POST",body:key,signal:controller.signal})
+      .then(data=>{if(!controller.signal.aborted)set({key,dashboard,data});})
+      .catch(()=>{if(!controller.signal.aborted)fail(true);});
+    return ()=>controller.abort();
+  },[key,dashboard,retry,visible]);
+  if(!visible||!dashboard)return null;
+  const d=result?.key===key&&result.dashboard===dashboard?result.data:null;
+  const strategy=page==="Strategies";
+  const report=d?reportText(d,period,closed):"";
+  return <section className="lab panel">
+    <div className="lab-head">
+      <div><p className="eyebrow">PHOENIX INTELLIGENCE · {dashboard.system?.mode} · READ ONLY</p><h2>{page} review</h2></div>
+      <div className="lab-head">
+        <select aria-label="Analysis period" value={period} onChange={e=>{choose(e.target.value as typeof period);notify("");}}>
+          {Object.entries(periods).map(([k,v])=><option value={k} key={k}>{v}</option>)}
+        </select>
+        <label><input type="checkbox" checked={closed} onChange={e=>{close(e.target.checked);notify("");}}/> Last complete period</label>
+      </div>
+    </div>
+    {strategy&&<><Teach owner={user} memory={memory} update={update}/><Library memory={memory} update={update}/></>}
+    {failed?<p role="alert">Analysis unavailable. Check your session and backend. <button onClick={()=>again(retry+1)}>Retry</button></p>:
+    !d?<p role="status">Checking records…</p>:<>
+      <p className="lab-period">{d.current.start} – {d.current.end} · previous {d.previous.start} – {d.previous.end}
+        {!d.comparable&&" · provisional or unequal periods"}</p>
+      {!!d.current.missing.length&&<p className="lab-notice">Incomplete period · {d.current.missing.join(", ").replace(/_/g," ")}. Missing values are shown as —.</p>}
+      {page==="Products"&&<Products key={key} d={d}/>}
+      {page==="Market Intelligence"&&<Markets d={d} capital={memory.profile.capital}/>}
+      {page==="Finance"&&<Finance d={d}/>}
+      {page==="Sales"&&<Sales key={key} d={d}/>}
+      {strategy&&<>
+        <Advisor data={d}/><h3>Review priorities</h3><p>{d.summary}</p>
+        <p>Risk tolerance · {memory.profile.risk}. Budget ceiling · {eur(memory.profile.capital)}. Costs and payback remain unknown until estimated separately.</p>
+        <div className="lab-columns">{d.plans.map(plan=><article key={plan.id} className="lab-box">
+          <small>{plan.priority}/100 · {plan.id}{plan.revisit?" · previous attempt failed":""}</small>
+          <h3>{plan.title}</h3><p>{plan.reason}</p><strong>{plan.action}</strong>
+          <p>Potential benefit · {plan.benefit}</p><p>Risk · {plan.risk}</p><p>Alternative · {plan.alternative}</p>
+          <button disabled={memory.entries.length>=100||memory.entries.some(e=>e.id===plan.id&&e.outcome==="Saved")}
+            onClick={()=>update({...memory,entries:[{id:plan.id,title:plan.title,action:plan.action,date:d.generated,
+              note:"",outcome:"Saved"},...memory.entries]})}>Save strategy</button>
+        </article>)}</div>
+      </>}
+      {page==="Reports"&&<>
+        <Stats values={{Revenue:eur(d.current.revenue),Orders:fmt(d.current.orders),Profit:eur(d.current.profit)}}/>
+        <div className="lab-head">
+          <button onClick={()=>saveFile("phoenix-"+period+"-"+d.current.end+".txt",report)}>Export report</button>
+          <button onClick={async()=>{try{await navigator.clipboard.writeText(report);notify("Report copied.");}
+            catch{const box=document.querySelector<HTMLTextAreaElement>("#report-copy");box?.focus();box?.select();notify("Select Copy in the text menu.");}}}>Copy report</button>
+          <button onClick={()=>window.print()}>Print / PDF</button>
+        </div>
+        <p role="status">{notice}</p><textarea id="report-copy" aria-label="Period report" readOnly value={report}/>
+        <pre className="lab-print">{report}</pre><p>The daily report below stays on today.</p>
+      </>}
+      {page!=="Reports"&&page!=="Strategies"&&d.signals.length>0&&<details><summary>Period signals · {d.signals.length}</summary>
+        {d.signals.map(s=><p key={s.id}><strong>{s.title}</strong> · {s.body} {s.review}</p>)}</details>}
+    </>}
+  </section>;
+}
