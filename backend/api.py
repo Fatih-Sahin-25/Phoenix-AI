@@ -839,10 +839,9 @@ def market_intelligence(
             "demand": "Medium",
             "status": "Positive",
             "demand_index": 71.0,
-            "competition_index": 58.0,
-            "growth_index": 72.0,
+            "competition_index": 54.0,
+            "growth_index": 64.0,
         },
-    ]
 
     return {
         "mode": "DEMO",
@@ -851,6 +850,8 @@ def market_intelligence(
         "count": len(countries),
     }
 
+
+    ]
 
 
 # =========================================================
