@@ -5,6 +5,86 @@ import { Finance, Markets, Products, Sales, Stats } from "./AnalysisPanels";
 import { eur, fmt, goals, initial, outcomes, periods, readMemory, reportText, risks, saveFile,
          type Entry, type Memory, type Profile, type Review } from "./analysis";
 import "./workspace.css";
+import "./studio.css";
+import { Package, Globe2, TrendingUp, Wallet, Target, FileText } from "lucide-react";
+
+const styles = {
+  Products: ["Product leaders", Package],
+  "Market Intelligence": ["Destination mix", Globe2],
+  Sales: ["Daily performance", TrendingUp],
+  Finance: ["Cost structure", Wallet],
+  Strategies: ["Decision queue", Target],
+  Reports: ["Period brief", FileText],
+} as const;
+
+type Measure = { label:string; amount:number|null; unit:"eur"|"count"|"priority" };
+
+function Spotlight({page,d}:{page:string;d:Review}) {
+  const [alternate,toggle]=useState(false);
+  const [index,inspect]=useState(0);
+  if (!Object.hasOwnProperty.call(styles,page)) return null;
+  const [title,Icon]=styles[page as keyof typeof styles];
+  const c=d.current;
+  let rows:Measure[]=[];
+  let options:string[]=[];
+  let note="";
+  switch(page){
+    case "Products":
+      options=["Revenue","Units"];
+      note="Top four recorded products · snapshot data";
+      rows=d.products.map(p=>({label:p.title+" · #"+p.id,amount:alternate?p.units:p.revenue,unit:alternate?"count":"eur"}));
+      break;
+    case "Market Intelligence":
+      options=["Revenue","Orders"];
+      note="Top four recorded destinations · internal orders only";
+      rows=d.markets.map(m=>({label:m.country,amount:alternate?m.orders:m.revenue,unit:alternate?"count":"eur"}));
+      break;
+    case "Sales":
+      options=["Revenue","Profit"];
+      note="Latest seven calendar entries · gaps indicate missing values";
+      rows=d.daily.slice(-7).map(day=>({label:day.date,amount:alternate?day.profit:day.revenue,unit:"eur"}));
+      break;
+    case "Finance":
+      note="Cost components in EUR · bar lengths relative to the largest absolute amount";
+      rows=[{label:"Products",amount:c.product_cost,unit:"eur"},{label:"Marketing",amount:c.marketing_spend,unit:"eur"},{label:"Other",amount:c.other_costs,unit:"eur"}];
+      break;
+    case "Strategies":
+      note="Top four by review priority · not a probability";
+      rows=d.plans.map(p=>({label:p.title,amount:p.priority,unit:"priority"}));
+      break;
+    case "Reports":
+      note="Current period · select a figure to see the previous period";
+      rows=[{label:"Revenue",amount:c.revenue,unit:"eur"},{label:"Costs",amount:c.total_costs,unit:"eur"},{label:"Profit",amount:c.profit,unit:"eur"}];
+  }
+  const ranked=page==="Products"||page==="Market Intelligence"||page==="Strategies";
+  if(ranked) rows=rows.filter(r=>r.amount!=null).sort((a,b)=>Number(b.amount)-Number(a.amount)).slice(0,4);
+  const max=page==="Strategies"?100:Math.max(0,...rows.map(r=>Math.abs(r.amount??0)));
+  const selected=Math.min(index,rows.length-1);
+  const current=rows[selected];
+  const format=(row:Measure)=>row.unit==="eur"?eur(row.amount):fmt(row.amount,row.unit==="priority"?" / 100":"");
+  const plan=page==="Strategies"?[...d.plans].sort((a,b)=>b.priority-a.priority)[selected]:null;
+  return <section className="studio" aria-label={title}>
+    <div className="studio-copy">
+      <div className="studio-tag"><Icon size={20} aria-hidden="true"/>{title}</div>
+      {options.length>0&&<div className="studio-tabs">{options.map((label,i)=>
+        <button type="button" key={label} aria-pressed={alternate===Boolean(i)}
+          onClick={()=>{toggle(Boolean(i));inspect(0)}}>{label}</button>)}</div>}
+      <div aria-live="polite">
+        {current?<><h3>{current.label}</h3><b>{format(current)}</b></>:<p>No verified values in this selection.</p>}
+        {plan&&<p>{plan.action}</p>}
+        {page==="Reports"&&<p>Previous · {eur([d.previous.revenue,d.previous.total_costs,d.previous.profit][selected])}</p>}
+      </div>
+      <p>{note}</p>
+    </div>
+    <div className="studio-bars">
+      {rows.map((r,i)=><button type="button" key={r.label+i} aria-pressed={selected===i} onClick={()=>inspect(i)}>
+        <span>{r.label}</span><strong>{format(r)}</strong>
+        <i aria-hidden="true"><em style={{width:(max&&r.amount!=null?Math.abs(r.amount)/max*100:0)+"%",
+          background:r.amount!=null&&r.amount<0?"var(--danger)":undefined}}/></i>
+      </button>)}
+    </div>
+  </section>;
+}
 
 type Props={user:number; page:string; dashboard:Dashboard|null};
 const empty:Memory={profile:initial, entries:[]};
@@ -141,7 +221,7 @@ export default function Workspace({user,page,dashboard}:Props) {
   const d=result?.key===key&&result.dashboard===dashboard?result.data:null;
   const strategy=page==="Strategies";
   const report=d?reportText(d,period,closed):"";
-  return <section className="lab panel">
+  return <section className="lab panel studio-page" data-view={page}>
     <div className="lab-head">
       <div><p className="eyebrow">PHOENIX INTELLIGENCE · {dashboard.system?.mode} · READ ONLY</p><h2>{page} review</h2></div>
       <div className="lab-head">
@@ -151,12 +231,14 @@ export default function Workspace({user,page,dashboard}:Props) {
         <label><input type="checkbox" checked={closed} onChange={e=>{close(e.target.checked);notify("");}}/> Last complete period</label>
       </div>
     </div>
-    {strategy&&<><Teach owner={user} memory={memory} update={update}/><Library memory={memory} update={update}/></>}
-    {failed?<p role="alert">Analysis unavailable. Check your session and backend. <button onClick={()=>again(retry+1)}>Retry</button></p>:
-    !d?<p role="status">Checking records…</p>:<>
+    {d&&!failed&&<>
       <p className="lab-period">{d.current.start} – {d.current.end} · previous {d.previous.start} – {d.previous.end}
         {!d.comparable&&" · provisional or unequal periods"}</p>
       {!!d.current.missing.length&&<p className="lab-notice">Incomplete period · {d.current.missing.join(", ").replace(/_/g," ")}. Missing values are shown as —.</p>}
+      <Spotlight key={page+key} d={d} page={page}/></>}
+    {strategy&&<><Teach owner={user} memory={memory} update={update}/><Library memory={memory} update={update}/></>}
+    {failed?<p role="alert">Analysis unavailable. Check your session and backend. <button onClick={()=>again(retry+1)}>Retry</button></p>:
+    !d?<p role="status">Checking records…</p>:<>
       {page==="Products"&&<Products key={key} d={d}/>}
       {page==="Market Intelligence"&&<Markets d={d} capital={memory.profile.capital}/>}
       {page==="Finance"&&<Finance d={d}/>}
@@ -164,10 +246,10 @@ export default function Workspace({user,page,dashboard}:Props) {
       {strategy&&<>
         <Advisor data={d}/><h3>Review priorities</h3><p>{d.summary}</p>
         <p>Risk tolerance · {memory.profile.risk}. Budget ceiling · {eur(memory.profile.capital)}. Costs and payback remain unknown until estimated separately.</p>
-        <div className="lab-columns">{d.plans.map(plan=><article key={plan.id} className="lab-box">
+        <div className="lab-columns studio-plans">{d.plans.map(plan=><article key={plan.id} className="lab-box">
           <small>{plan.priority}/100 · {plan.id}{plan.revisit?" · previous attempt failed":""}</small>
           <h3>{plan.title}</h3><p>{plan.reason}</p><strong>{plan.action}</strong>
-          <p>Potential benefit · {plan.benefit}</p><p>Risk · {plan.risk}</p><p>Alternative · {plan.alternative}</p>
+          <div className="plan-notes"><p>Potential benefit · {plan.benefit}</p><p>Risk · {plan.risk}</p><p>Alternative · {plan.alternative}</p></div>
           <button disabled={memory.entries.length>=100||memory.entries.some(e=>e.id===plan.id&&e.outcome==="Saved")}
             onClick={()=>update({...memory,entries:[{id:plan.id,title:plan.title,action:plan.action,date:d.generated,
               note:"",outcome:"Saved"},...memory.entries]})}>Save strategy</button>
