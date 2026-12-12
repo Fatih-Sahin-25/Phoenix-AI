@@ -11,7 +11,7 @@ export function Stats({values}:{values:Record<string,string>}) {
 
 function History({rows,label,format}:{rows:{date:string;value:Value}[];label:string;format:(v:Value)=>string}) {
   const [picked,set]=useState(rows.length-1);
-  const index=Math.min(picked,rows.length-1);
+  const index=Math.max(0,Math.min(picked,rows.length-1));
   const values=rows.flatMap(r=>r.value==null?[]:[r.value]);
   if(!values.length) return <p>No verified {label.toLowerCase()} series for this period.</p>;
   const max=Math.max(0,...values), min=Math.min(0,...values);
@@ -50,6 +50,16 @@ export function Products({d}:{d:Review}) {
       <select aria-label="Rank products by" value={sort} onChange={e=>{setSort(e.target.value as typeof sort);select(0);}}>
         {Object.entries(sortKeys).map(([k,v])=><option key={k} value={k}>{v} ↓</option>)}</select></div>
     {!item?<p>No matching product records.</p>:<>
+      <div className="product-deck" aria-label="Top products by selected metric" role="group">
+        {items.slice(0,6).map((p,i)=><button type="button" key={p.id} aria-pressed={p.id===item.id}
+          onClick={()=>select(p.id)}>
+          <small>#{i+1} · {sortKeys[sort]}</small>
+          <strong>{p.title}</strong>
+          <b>{sort==="margin"?pct(p.margin):sort==="revenue"||sort==="gross"||sort==="capital"
+            ?eur(p[sort]):fmt(val(p)??null)}</b>
+          <span>Stock · {fmt(p.inventory)}</span>
+        </button>)}
+      </div>
       <div className="lab-head"><select aria-label="First product" value={item.id} onChange={e=>select(+e.target.value)}>{options(items)}</select>
         <select aria-label="Compare product" value={peer?.id??0} onChange={e=>compare(+e.target.value)}>
           <option value={0}>Compare with…</option>{options(d.products.filter(p=>p.id!==item.id))}</select>
@@ -134,12 +144,17 @@ export function Finance({d}:{d:Review}) {
 const normalize=(s:string)=>({usa:"united states of america",us:"united states of america","united states":"united states of america",uk:"united kingdom",de:"germany",fr:"france",gb:"united kingdom"}[s.toLowerCase()]??s.toLowerCase());
 export function Markets({d,capital}:{d:Review;capital:Value}) {
   const [choice,choose]=useState(""),[query,filter]=useState("");
-  const match=d.markets.filter(m=>m.country.toLowerCase().includes(query.toLowerCase()));
+  const [sortMarket,rank]=useState<"orders"|"revenue">("orders");
+  const match=d.markets.filter(m=>m.country.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a,b)=>(b[sortMarket]??-Infinity)-(a[sortMarket]??-Infinity));
   const active=match.find(m=>m.country===choice)??match[0];
   return <>
     <h2>Destination markets</h2>
     <p>Internal order destinations · {d.markets.length} recorded. External demand, competition and market size are unavailable.</p>
     <div className="lab-columns"><div>
+      <div className="market-stage">
+      {active && <div className="market-readout"><strong>{active.country}</strong>
+        <span>{active.orders} orders · {eur(active.revenue)}</span></div>}
       <ComposableMap projectionConfig={{scale:135}} aria-label="Recorded order destinations">
         <Geographies geography={atlas}>{({geographies})=>geographies.map(geo=>{
           const name=String(geo.properties.name);
@@ -147,10 +162,13 @@ export function Markets({d,capital}:{d:Review;capital:Value}) {
           return <Geography key={geo.rsmKey} geography={geo} stroke="#101c29" fill={!m?"#263549":m===active?"#baff6d":"#70b5ff"}
             onClick={()=>{if(m){filter("");choose(m.country);}}} style={{default:{outline:"none"},hover:{fill:m?"#baff6d":"#304258"}}}/>;
         })}</Geographies>
-      </ComposableMap>
+      </ComposableMap></div>
       <p>Choose a highlighted country or use the table. Unmatched names remain in the table.</p>
     </div><div>
-      <input aria-label="Filter markets" placeholder="Find a country" value={query} onChange={e=>filter(e.target.value)}/>
+      <div className="lab-head"><select aria-label="Sort markets" value={sortMarket}
+        onChange={e=>rank(e.target.value as typeof sortMarket)}>
+        <option value="orders">Orders ↓</option><option value="revenue">Revenue ↓</option>
+      </select><input aria-label="Filter markets" placeholder="Find a country" value={query} onChange={e=>filter(e.target.value)}/></div>
       <div className="lab-scroll"><table><thead><tr><th>Market</th><th>Orders</th><th>Revenue</th><th>Change</th></tr></thead>
         <tbody>{match.map(m=><tr key={m.country}><td><button aria-pressed={m===active} onClick={()=>choose(m.country)}>{m.country}</button></td>
           <td>{m.orders}</td><td>{eur(m.revenue)}</td><td>{pct(m.growth)}</td></tr>)}</tbody></table></div>
