@@ -28,9 +28,9 @@ export interface Finance {
 
 export interface Product {
   product: string;
-  phoenix_score?: number;
-  investment_score?: number;
-  growth_percent?: number;
+  phoenix_score?: number | null;
+  investment_score?: number | null;
+  growth_percent?: number | null;
   margin_percent?: number | null;
   inventory?: number;
   status?: string;
@@ -42,7 +42,19 @@ export interface Product {
   };
 }
 
+export interface Intelligence {
+  version: string;
+  source: "DEMO" | "INTERNAL";
+  read_only: true;
+  signals: Recommendation[];
+}
+
 export interface Recommendation {
+  id: string;
+  kind: "positive" | "risk" | "attention";
+  review: string;
+  priority: number;
+  evidence: Record<string, unknown>;
   title: string;
   body: string;
   level: string;
@@ -78,6 +90,7 @@ export interface DailyReport {
 }
 
 export interface SystemInfo {
+  can_seed_demo?: boolean;
   name: string;
   version: string;
   mode: string;
@@ -88,6 +101,7 @@ export interface Dashboard {
   finance?: Finance;
   products?: Product[];
   daily_report?: DailyReport;
+  intelligence?: Intelligence;
   recommendations?: Recommendation[];
   market_intelligence?: MarketIntelligence;
 }
