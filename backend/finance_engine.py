@@ -46,7 +46,7 @@ def load_records(db, start, end):
             Order.created_at >= start, Order.created_at < stop).all(),
         db.query(ProductSnapshot.captured_at, ProductSnapshot.product_id, ProductSnapshot.cost).filter(
             ProductSnapshot.captured_at >= start, ProductSnapshot.captured_at < stop).all(),
-        db.query(Cost.day, Cost.amount, Cost.known).filter(Cost.day >= start, Cost.day < stop).all(),
+        db.query(Cost.day, Cost.amount, Cost.known, Cost.category).filter(Cost.day >= start, Cost.day < stop).all(),
         db.query(MarketingMetric.day, MarketingMetric.spend, MarketingMetric.known).filter(
             MarketingMetric.day >= start, MarketingMetric.day < stop).all(),
     )
