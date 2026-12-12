@@ -14,7 +14,6 @@ from backend.finance_engine import calculate_finances
 from backend.product_engine import calculate_product_scores
 from backend.sales_engine import calculate_sales
 from backend.reports import generate_daily_report
-from backend.strategies import strategy_store
 from backend.models import User
 from backend.auth import (
     create_access_token,
@@ -595,42 +594,16 @@ def strategies(
         require_pro_or_admin
     ),
 ):
-    if not strategy_store:
-        strategy_store.extend(
-            [
-                {
-                    "id": 1,
-                    "name": "High Margin",
-                    "description": (
-                        "Prioritize products with "
-                        "high profit margins."
-                    ),
-                    "status": "active",
-                },
-                {
-                    "id": 2,
-                    "name": "Growth Hunter",
-                    "description": (
-                        "Identify products with "
-                        "strong sales momentum."
-                    ),
-                    "status": "active",
-                },
-                {
-                    "id": 3,
-                    "name": "Inventory Protection",
-                    "description": (
-                        "Protect revenue by "
-                        "monitoring inventory risk."
-                    ),
-                    "status": "active",
-                },
-            ]
-        )
+    # Templates are static and never shared as mutable account state.
+    return {"strategies": [
+        {"id": 1, "name": "High Margin", "status": "template",
+         "description": "Review products with high profit margins."},
+        {"id": 2, "name": "Growth Hunter", "status": "template",
+         "description": "Check the evidence for sustained sales growth."},
+        {"id": 3, "name": "Inventory Protection", "status": "template",
+         "description": "Monitor stock and replenishment risks."},
+    ]}
 
-    return {
-        "strategies": strategy_store
-    }
 
 # =========================================================
 # MARKET INTELLIGENCE
