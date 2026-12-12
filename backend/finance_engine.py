@@ -7,7 +7,6 @@ from backend.models import (
     Cost,
     MarketingMetric,
     Order,
-    Product,
     ProductSnapshot,
 )
 
@@ -17,17 +16,7 @@ def calculate_finances(
     start_date: date | None = None,
     end_date: date | None = None,
 ):
-    """
-    Calculate Phoenix financial metrics.
-
-    Phoenix distinguishes between:
-    KNOWN
-    ESTIMATED
-    UNKNOWN
-
-    No missing cost is silently treated as zero.
-    """
-
+    """Compute period totals only when every day has explicit cost coverage."""
     if start_date is None:
         start_date = date.today()
 
@@ -55,6 +44,8 @@ def calculate_finances(
     )
 
     order_count = len(orders)
+    currencies = sorted({order.currency for order in orders})
+    currency_supported = all(code == "EUR" for code in currencies)
 
     # --------------------------------------------------
     # PRODUCT COST
@@ -73,7 +64,10 @@ def calculate_finances(
         .all()
     )
 
-    known_product_cost = True
+    period_days = (end_date - start_date).days + 1
+    if period_days < 1:
+        raise ValueError("Invalid finance period.")
+    known_product_cost = len({row.captured_at.date() for row in snapshots}) == period_days
 
     product_cost = 0.0
 
@@ -98,7 +92,7 @@ def calculate_finances(
         .all()
     )
 
-    known_other_costs = all(
+    known_other_costs = len({row.day for row in costs}) == period_days and all(
         cost.known
         for cost in costs
     )
@@ -122,7 +116,7 @@ def calculate_finances(
         .all()
     )
 
-    known_marketing = all(
+    known_marketing = len({row.day for row in marketing}) == period_days and all(
         metric.known
         and metric.spend is not None
         for metric in marketing
@@ -145,7 +139,7 @@ def calculate_finances(
         and known_marketing
     )
 
-    if known_costs:
+    if known_costs and currency_supported:
 
         total_costs = (
             product_cost
@@ -161,7 +155,7 @@ def calculate_finances(
         profit_margin = (
             (profit / revenue) * 100
             if revenue > 0
-            else 0
+            else None
         )
 
         financial_state = "KNOWN"
@@ -175,14 +169,16 @@ def calculate_finances(
         financial_state = "UNKNOWN"
 
     return {
+        "currencies": currencies,
+        "currency_supported": currency_supported,
         "period": {
             "start": start_date.isoformat(),
             "end": end_date.isoformat(),
         },
 
         "revenue": {
-            "value": round(revenue, 2),
-            "state": "KNOWN",
+            "value": round(revenue, 2) if currency_supported else None,
+            "state": "KNOWN" if currency_supported else "UNKNOWN",
         },
 
         "orders": {
@@ -204,10 +200,7 @@ def calculate_finances(
         },
 
         "marketing_spend": {
-            "value": round(
-                marketing_spend,
-                2,
-            ),
+            "value": round(marketing_spend, 2) if known_marketing else None,
             "state": (
                 "KNOWN"
                 if known_marketing
@@ -216,10 +209,7 @@ def calculate_finances(
         },
 
         "other_costs": {
-            "value": round(
-                other_costs,
-                2,
-            ),
+            "value": round(other_costs, 2) if known_other_costs else None,
             "state": (
                 "KNOWN"
                 if known_other_costs
@@ -251,7 +241,7 @@ def calculate_finances(
                 if profit_margin is not None
                 else None
             ),
-            "state": financial_state,
+            "state": "KNOWN" if profit_margin is not None else "UNKNOWN",
         },
 
         "data_quality": {
@@ -259,6 +249,7 @@ def calculate_finances(
             "missing": [
                 item
                 for item, available in [
+                    ("currency", currency_supported),
                     (
                         "product_cost",
                         known_product_cost,
