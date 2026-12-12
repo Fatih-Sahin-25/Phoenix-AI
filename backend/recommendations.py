@@ -14,8 +14,8 @@ def build_recommendations(
     recommendations = []
 
     ranked = sorted(
-        products,
-        key=lambda x: x.get("investment_score", 0),
+        (item for item in products if item.get("investment_score") is not None),
+        key=lambda item: item["investment_score"],
         reverse=True,
     )
 
