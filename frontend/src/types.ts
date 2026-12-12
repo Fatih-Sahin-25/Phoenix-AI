@@ -111,7 +111,38 @@ export interface SystemInfo {
   mode: string;
 }
 
+export type OverviewMetrics = Record<
+  "revenue" | "orders" | "profit" | "profit_margin" | "total_costs", number | null
+>;
+
+export interface OverviewDay {
+  date: string;
+  revenue: number | null;
+  profit: number | null;
+  missing: string[];
+}
+
+export interface OverviewWindow {
+  start: string;
+  end: string;
+  prior_start: string;
+  prior_end: string;
+  covered: number;
+  previous_covered: number;
+  current: OverviewMetrics;
+  previous: OverviewMetrics;
+  changes: OverviewMetrics;
+  summary: string;
+  health: { value: number; parts: Record<string, number> } | null;
+  signals: Recommendation[];
+}
+
 export interface Dashboard {
+  overview?: {
+    version: string;
+    daily: OverviewDay[];
+    windows: Record<string, OverviewWindow>;
+  };
   system?: SystemInfo;
   finance?: Finance;
   products?: Product[];
