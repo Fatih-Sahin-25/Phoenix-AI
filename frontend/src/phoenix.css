@@ -1,0 +1,1700 @@
+/* =========================================================
+   PHOENIX AI
+   PHASE 8A — GLOBAL DESIGN SYSTEM
+   ========================================================= */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #090c10;
+  --bg-soft: #0e1218;
+
+  --sidebar: #101419;
+
+  --panel: #13181e;
+  --panel-2: #181f27;
+  --panel-hover: #1c252d;
+
+  --border: #28313a;
+  --border-soft: #202831;
+  --border-strong: #35434f;
+
+  --text: #f3f6fa;
+  --text-soft: #c5ced8;
+
+  --muted: #9aa8b8;
+  --muted-2: #8593a4;
+
+  --phoenix: #b7fa79;
+  --phoenix-strong: #d3ffa2;
+  --phoenix-dark: #79b848;
+
+  --positive: #71e9b5;
+  --warning: #ffce75;
+  --danger: #ff8585;
+  --blue: #83b9ff;
+
+  --accent-glow: rgba(183, 250, 121, 0.12);
+
+  --radius: 20px;
+
+  --shadow:
+    0 12px 40px rgba(0, 0, 0, 0.18);
+
+  --transition:
+    220ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+/* =========================================================
+   GLOBAL BACKGROUND
+   ========================================================= */
+
+html {
+  background: var(--bg);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+
+  background:
+    radial-gradient(
+      ellipse at 85% 0%,
+      rgba(126, 222, 169, 0.055),
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 30% 65%,
+      rgba(112, 154, 255, 0.025),
+      transparent 50%
+    ),
+    var(--bg);
+
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  color: #0b1307;
+  background: var(--phoenix);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #35414b transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 20px;
+  background: #35414b;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* =========================================================
+   TYPOGRAPHY
+   ========================================================= */
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--text);
+  letter-spacing: -0.035em;
+}
+
+h1 {
+  font-size: clamp(29px, 3vw, 42px);
+  font-weight: 680;
+  line-height: 1.15;
+}
+
+h2 {
+  font-size: clamp(19px, 1.7vw, 25px);
+  font-weight: 620;
+}
+
+h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+p {
+  line-height: 1.65;
+}
+
+.eyebrow {
+  color: var(--phoenix);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.muted,
+.panel-description {
+  color: var(--muted);
+}
+
+strong,
+td,
+dd,
+output {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================
+   APPLICATION LAYOUT
+   ========================================================= */
+
+.app {
+  min-height: 100dvh;
+  background: transparent;
+}
+
+.app > main {
+  min-width: 0;
+  width: calc(100% - 248px);
+  margin-left: 248px;
+  padding: 32px 38px 70px;
+}
+
+/* =========================================================
+   SIDEBAR
+   ========================================================= */
+
+.sidebar {
+  width: 248px;
+  height: 100dvh;
+  padding: 26px 15px 20px;
+
+  background:
+    linear-gradient(
+      180deg,
+      #11161c 0%,
+      #0d1116 100%
+    );
+
+  border-right: 1px solid var(--border-soft);
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  z-index: 20;
+}
+
+.sidebar .brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 0 7px;
+  margin-bottom: 35px;
+}
+
+.sidebar .brand-mark {
+  display: grid;
+  place-items: center;
+
+  width: 43px;
+  height: 43px;
+
+  flex-shrink: 0;
+
+  color: var(--phoenix);
+
+  background: transparent;
+  border: none;
+
+  border-radius: 13px;
+
+  box-shadow: none;
+
+  transition: transform var(--transition);
+}
+
+.brand-mark svg {
+  width: 42px;
+  height: 42px;
+
+  filter:
+    drop-shadow(
+      0 0 12px rgba(183, 250, 121, 0.22)
+    );
+}
+
+.brand:hover .brand-mark {
+  transform: translateY(-2px) scale(1.06);
+}
+
+.brand strong {
+  display: block;
+
+  font-size: 20px;
+  font-weight: 700;
+
+  letter-spacing: -0.055em;
+}
+
+.brand small {
+  display: block;
+  margin-top: 4px;
+
+  color: var(--muted);
+
+  font-size: 10px;
+  letter-spacing: 0.025em;
+}
+
+.sidebar nav {
+  display: grid;
+  gap: 6px;
+}
+
+.sidebar nav::before {
+  content: "WORKSPACE";
+
+  display: block;
+
+  padding: 0 13px 10px;
+
+  color: var(--muted-2);
+
+  font-size: 10px;
+  font-weight: 650;
+
+  letter-spacing: 0.16em;
+}
+
+.sidebar .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  width: 100%;
+  min-height: 47px;
+
+  padding: 12px 14px;
+
+  color: var(--muted);
+
+  border: 1px solid transparent;
+  border-radius: 13px;
+
+  background: transparent;
+
+  font-size: 13px;
+  font-weight: 500;
+
+  transition:
+    background var(--transition),
+    border-color var(--transition),
+    color var(--transition),
+    transform var(--transition);
+}
+
+.sidebar .nav-item svg {
+  flex-shrink: 0;
+
+  width: 19px;
+  height: 19px;
+
+  stroke-width: 1.8;
+}
+
+.sidebar .nav-item::before {
+  display: none;
+}
+
+.sidebar .nav-item:hover {
+  color: var(--text);
+
+  background: rgba(255, 255, 255, 0.045);
+
+  transform: translateX(3px);
+}
+
+.sidebar .nav-item.active {
+  color: var(--phoenix);
+
+  background:
+    linear-gradient(
+      110deg,
+      rgba(183, 250, 121, 0.15),
+      rgba(183, 250, 121, 0.065)
+    );
+
+  border-color: rgba(183, 250, 121, 0.19);
+
+  font-weight: 600;
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.sidebar .nav-item.active svg {
+  filter:
+    drop-shadow(
+      0 0 6px rgba(183, 250, 121, 0.24)
+    );
+}
+
+.sidebar .side-note {
+  margin-top: auto;
+
+  padding: 15px;
+
+  background: #171e25;
+
+  border: 1px solid var(--border);
+  border-radius: 15px;
+}
+
+.sidebar .side-note svg {
+  color: var(--phoenix);
+}
+
+/* =========================================================
+   TOPBAR
+   ========================================================= */
+
+.topbar {
+  display: flex;
+
+  align-items: center;
+  justify-content: space-between;
+
+  flex-wrap: wrap;
+
+  gap: 20px;
+
+  padding-bottom: 24px;
+  margin-bottom: 26px;
+
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.topbar h1 {
+  margin: 7px 0;
+}
+
+.topbar .muted {
+  margin: 5px 0 0;
+
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.topbar .actions > span {
+  background: var(--panel);
+}
+
+.icon-btn {
+  display: inline-flex;
+
+  align-items: center;
+  justify-content: center;
+
+  width: 43px;
+  height: 43px;
+
+  color: var(--text-soft);
+
+  background: var(--panel);
+
+  border: 1px solid var(--border);
+  border-radius: 13px;
+
+  transition: all var(--transition);
+}
+
+.icon-btn:hover:not(:disabled) {
+  color: var(--phoenix);
+
+  background: var(--panel-hover);
+
+  border-color: rgba(183, 250, 121, 0.35);
+
+  transform: translateY(-2px);
+}
+
+/* =========================================================
+   GLOBAL PANELS
+   ========================================================= */
+
+.app main :is(
+  .panel,
+  .hero-card,
+  .finance-card,
+  .sales-card,
+  .market-kpi,
+  .report-kpi,
+  .intelligence-item,
+  .overview-focus-card,
+  .lab-box
+) {
+  min-width: 0;
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.017),
+      transparent 65%
+    ),
+    var(--panel);
+
+  border: 1px solid var(--border);
+
+  border-radius: 20px;
+
+  box-shadow: var(--shadow);
+
+  transition:
+    border-color var(--transition),
+    box-shadow var(--transition),
+    background-color var(--transition),
+    transform var(--transition);
+}
+
+.app main .panel {
+  padding: 23px;
+}
+
+.app main .panel:hover {
+  border-color: var(--border-strong);
+}
+
+.panel-head {
+  margin-bottom: 20px;
+}
+
+.panel-head h2 {
+  margin-top: 0;
+}
+
+/* =========================================================
+   ANIMATED HERO SECTIONS
+   ========================================================= */
+
+.app main :is(
+  .market-intelligence-hero,
+  .sales-hero,
+  .finance-hero,
+  .reports-hero,
+  .p3-hero > .panel:first-child,
+  .phoenix-report
+) {
+  position: relative;
+
+  isolation: isolate;
+  overflow: hidden;
+
+  padding: 28px;
+
+  background:
+    radial-gradient(
+      ellipse at 90% 125%,
+      rgba(152, 238, 116, 0.17),
+      transparent 65%
+    ),
+    linear-gradient(
+      115deg,
+      #16201f,
+      #111b1c
+    );
+
+  border: 1px solid #304239;
+  border-radius: 23px;
+
+  box-shadow:
+    0 15px 50px rgba(0, 0, 0, 0.16);
+}
+
+.app main :is(
+  .market-intelligence-hero,
+  .sales-hero,
+  .finance-hero,
+  .reports-hero,
+  .p3-hero > .panel:first-child,
+  .phoenix-report
+)::after {
+  content: "";
+
+  position: absolute;
+
+  width: 65%;
+  height: 180%;
+
+  right: -15%;
+  top: -30%;
+
+  z-index: -1;
+
+  pointer-events: none;
+
+  background:
+    repeating-radial-gradient(
+      ellipse at center,
+      transparent 0,
+      transparent 8px,
+      rgba(183, 250, 121, 0.095) 9px,
+      transparent 10px,
+      transparent 15px
+    );
+
+  border-radius: 50%;
+
+  transform: rotate(-24deg);
+
+  animation:
+    phoenix-orbit 18s ease-in-out infinite alternate;
+}
+
+@keyframes phoenix-orbit {
+  from {
+    transform:
+      translate3d(0, 0, 0)
+      rotate(-24deg)
+      scale(1);
+  }
+
+  to {
+    transform:
+      translate3d(-6%, 5%, 0)
+      rotate(-12deg)
+      scale(1.12);
+  }
+}
+
+/* =========================================================
+   OVERVIEW
+   ========================================================= */
+
+.p3 {
+  gap: 20px;
+}
+
+.p3 .p3-head {
+  gap: 16px;
+}
+
+.p3 .p3-kpis {
+  gap: 15px;
+}
+
+.app main .p3-kpis article {
+  min-width: 0;
+
+  padding: 20px;
+
+  background:
+    linear-gradient(
+      145deg,
+      #171e25,
+      #12171d
+    );
+
+  border: 1px solid var(--border);
+  border-radius: 18px;
+
+  transition: all var(--transition);
+}
+
+.p3 .p3-kpis article strong {
+  display: block;
+
+  margin: 12px 0 8px;
+
+  color: var(--text);
+
+  font-size: clamp(20px, 1.8vw, 30px);
+  font-weight: 650;
+
+  letter-spacing: -0.055em;
+
+  overflow-wrap: anywhere;
+}
+
+.p3 .p3-kpis article small {
+  color: var(--muted);
+}
+
+.app main .p3-health {
+  background:
+    radial-gradient(
+      circle at 90% 10%,
+      rgba(183, 250, 121, 0.13),
+      transparent 75%
+    ),
+    var(--panel);
+
+  border-color: #324335;
+}
+
+.p3 .p3-health strong {
+  font-size: 36px;
+  font-weight: 650;
+
+  letter-spacing: -0.055em;
+}
+
+.p3 .p3-health strong.unknown {
+  color: var(--text-soft);
+}
+
+.p3 .p3-next {
+  padding: 18px;
+
+  border-left: 3px solid var(--phoenix);
+  border-radius: 0 14px 14px 0;
+
+  background:
+    linear-gradient(
+      90deg,
+      rgba(183, 250, 121, 0.085),
+      var(--panel-2)
+    );
+}
+
+.p3 .p3-next b {
+  margin-bottom: 7px;
+}
+
+.p3-chart > svg {
+  overflow: visible;
+}
+
+.p3-chart .profit {
+  color: var(--phoenix);
+}
+
+.p3-chart .revenue {
+  color: var(--blue);
+}
+
+.p3-chart output {
+  display: block;
+
+  padding: 13px 16px;
+  margin-top: 12px;
+
+  color: var(--text-soft);
+
+  background: var(--bg-soft);
+
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+
+  font-size: 13px;
+}
+
+/* =========================================================
+   PRODUCT INTELLIGENCE
+   ========================================================= */
+
+.app main .hero-card {
+  padding: 22px;
+}
+
+.hero-card .hero-icon {
+  display: grid;
+  place-items: center;
+
+  width: 45px;
+  height: 45px;
+
+  color: var(--phoenix);
+
+  background: rgba(183, 250, 121, 0.085);
+
+  border: 1px solid rgba(183, 250, 121, 0.12);
+  border-radius: 14px;
+}
+
+.product-performance-track {
+  height: 8px;
+
+  background: #273139;
+
+  border-radius: 30px;
+
+  overflow: hidden;
+}
+
+.product-performance-fill {
+  height: 100%;
+
+  background:
+    linear-gradient(
+      90deg,
+      #68c992,
+      #b7fa79
+    );
+
+  border-radius: inherit;
+
+  transform-origin: left;
+
+  animation:
+    phoenix-grow 850ms ease-out both;
+}
+
+.score {
+  border-radius: 13px;
+}
+
+.score-component {
+  transition: background var(--transition);
+}
+
+.score-component:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+/* =========================================================
+   MARKET INTELLIGENCE
+   ========================================================= */
+
+.app main .market-kpi {
+  padding: 21px;
+}
+
+.market-kpi-icon {
+  color: var(--phoenix);
+
+  background: rgba(183, 250, 121, 0.08);
+
+  border-radius: 13px;
+}
+
+.app main .map-panel {
+  background:
+    radial-gradient(
+      ellipse at center,
+      rgba(75, 135, 159, 0.075),
+      transparent 75%
+    ),
+    var(--panel);
+}
+
+.real-world-map {
+  overflow: hidden;
+  border-radius: 15px;
+}
+
+.real-world-map path {
+  transition:
+    fill 250ms ease,
+    stroke 250ms ease,
+    opacity 250ms ease;
+}
+
+.country-name {
+  font-weight: 600;
+}
+
+.market-disclaimer,
+.map-disclaimer {
+  color: var(--muted);
+
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.intelligence-item {
+  padding: 18px;
+}
+
+.intelligence-icon {
+  color: var(--phoenix);
+}
+
+/* =========================================================
+   SALES INTELLIGENCE
+   ========================================================= */
+
+.app main .sales-card {
+  padding: 22px;
+}
+
+.sales-card-icon {
+  color: var(--blue);
+  background: rgba(131, 185, 255, 0.09);
+
+  border-radius: 13px;
+}
+
+.sales-chart {
+  padding: 18px 10px;
+}
+
+.sales-chart-bar {
+  border-radius: 9px 9px 3px 3px;
+
+  transform-origin: bottom;
+
+  animation:
+    phoenix-rise 850ms ease-out both;
+
+  transition:
+    filter var(--transition),
+    opacity var(--transition);
+}
+
+.sales-chart-column:hover .sales-chart-bar {
+  filter: brightness(1.2);
+}
+
+.sales-chart-value {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sales-signal {
+  padding: 15px;
+
+  background: var(--panel-2);
+
+  border: 1px solid var(--border-soft);
+  border-radius: 15px;
+}
+
+.sales-disclaimer {
+  color: var(--muted);
+}
+
+/* =========================================================
+   FINANCE INTELLIGENCE
+   ========================================================= */
+
+.app main .finance-card {
+  padding: 22px;
+}
+
+.finance-card-icon {
+  color: var(--positive);
+
+  background: rgba(113, 233, 181, 0.085);
+
+  border-radius: 13px;
+}
+
+.finance-mode,
+.sales-mode {
+  border-radius: 30px;
+}
+
+.complete-data {
+  color: var(--positive);
+}
+
+/* =========================================================
+   STRATEGIES AND ANALYSIS
+   ========================================================= */
+
+.app main .lab.panel {
+  position: relative;
+
+  padding: 25px;
+
+  background:
+    linear-gradient(
+      150deg,
+      #151c23,
+      #11171d
+    );
+
+  border-radius: 22px;
+}
+
+.lab .lab-head {
+  gap: 15px;
+}
+
+.lab .lab-head h2 {
+  margin: 0;
+
+  font-size: 23px;
+  letter-spacing: -0.04em;
+}
+
+.lab .lab-notice {
+  padding: 16px 18px;
+
+  background: rgba(131, 185, 255, 0.065);
+
+  border: 1px solid rgba(131, 185, 255, 0.15);
+  border-radius: 14px;
+
+  color: #b8d5fa;
+}
+
+.lab .lab-stats {
+  gap: 14px;
+}
+
+.lab .lab-stats > div {
+  padding: 18px;
+
+  background: #11171e;
+
+  border: 1px solid var(--border);
+  border-radius: 16px;
+
+  transition: all var(--transition);
+}
+
+.lab .lab-stats dt {
+  color: var(--muted);
+
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.lab .lab-stats dd {
+  margin: 8px 0 0;
+
+  color: var(--text);
+
+  font-size: clamp(19px, 1.6vw, 26px);
+  font-weight: 650;
+
+  letter-spacing: -0.045em;
+
+  overflow-wrap: anywhere;
+}
+
+.app main .lab .lab-box {
+  padding: 20px;
+}
+
+.lab .lab-period {
+  color: var(--muted);
+
+  font-size: 13px;
+}
+
+.lab .lab-scroll {
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+}
+
+.lab .lab-history {
+  padding: 15px;
+
+  background: var(--bg-soft);
+  border-radius: 13px;
+}
+
+.lab fieldset {
+  min-width: 0;
+}
+
+.lab label {
+  line-height: 1.55;
+}
+
+/* =========================================================
+   REPORTS
+   ========================================================= */
+
+.app main .report-kpi {
+  padding: 21px;
+}
+
+.report-kpi-icon {
+  color: var(--phoenix);
+  background: rgba(183, 250, 121, 0.08);
+
+  border-radius: 13px;
+}
+
+.report-insight,
+.report-recommendation {
+  padding: 17px;
+
+  border: 1px solid var(--border-soft);
+  border-radius: 15px;
+
+  background: var(--panel-2);
+
+  transition:
+    background var(--transition),
+    border-color var(--transition),
+    transform var(--transition);
+}
+
+.report-insight:hover,
+.report-recommendation:hover {
+  border-color: var(--border-strong);
+  background: var(--panel-hover);
+}
+
+.phoenix-report-mark {
+  color: var(--phoenix);
+}
+
+.reports-disclaimer {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* =========================================================
+   FORMS AND CONTROLS
+   ========================================================= */
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+
+  transition:
+    background-color var(--transition),
+    color var(--transition),
+    border-color var(--transition),
+    transform var(--transition),
+    box-shadow var(--transition);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.app main :is(
+  input:not([type="checkbox"]):not([type="range"]),
+  select,
+  textarea
+) {
+  max-width: 100%;
+
+  min-height: 44px;
+
+  padding: 12px 14px;
+
+  color: var(--text);
+
+  background: #0e141b;
+
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+
+  outline: none;
+
+  transition:
+    border-color var(--transition),
+    box-shadow var(--transition);
+}
+
+.app main :is(
+  input:not([type="checkbox"]):not([type="range"]),
+  select,
+  textarea
+):focus {
+  border-color: var(--phoenix);
+
+  box-shadow:
+    0 0 0 4px rgba(183, 250, 121, 0.085);
+}
+
+input[type="range"],
+input[type="checkbox"],
+progress,
+meter {
+  accent-color: var(--phoenix);
+}
+
+input[type="range"] {
+  cursor: pointer;
+}
+
+button:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--phoenix);
+  outline-offset: 4px;
+}
+
+.lab button,
+.p3-controls button,
+.reports-refresh {
+  min-height: 42px;
+
+  padding: 10px 15px;
+  border-radius: 12px;
+
+  font-weight: 550;
+}
+
+.app main .lab button[aria-pressed="true"],
+.app main .lab form button[type="submit"],
+.app main .p3-controls button[aria-pressed="true"] {
+  color: #101b0b;
+
+  background: var(--phoenix);
+
+  border: 1px solid var(--phoenix);
+
+  box-shadow:
+    0 4px 16px rgba(183, 250, 121, 0.09);
+}
+
+/* =========================================================
+   TABLES
+   ========================================================= */
+
+.app main table {
+  width: 100%;
+
+  border-spacing: 0;
+  border-collapse: separate;
+
+  text-align: left;
+}
+
+.app main table th {
+  padding: 14px 15px;
+
+  color: var(--muted);
+
+  background: var(--panel-2);
+
+  font-size: 11px;
+  font-weight: 600;
+
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.app main table td {
+  padding: 15px;
+
+  color: var(--text-soft);
+
+  font-size: 13px;
+
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.app main table tbody tr {
+  transition: background var(--transition);
+}
+
+.app main table tbody tr:hover {
+  background: rgba(183, 250, 121, 0.035);
+}
+
+.app main .row {
+  transition:
+    background-color var(--transition),
+    border-color var(--transition);
+}
+
+.app main .row:not(.head):hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+/* =========================================================
+   LOGIN
+   ========================================================= */
+
+.phoenix-login {
+  min-height: 100dvh;
+
+  display: grid;
+  place-items: center;
+
+  padding: 24px;
+
+  position: relative;
+  isolation: isolate;
+
+  overflow: hidden;
+
+  background:
+    radial-gradient(
+      ellipse at 75% 15%,
+      rgba(183, 250, 121, 0.13),
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 20% 85%,
+      rgba(79, 205, 178, 0.09),
+      transparent 50%
+    ),
+    #090c10;
+}
+
+.phoenix-login::before {
+  content: "";
+
+  position: absolute;
+
+  width: 850px;
+  height: 850px;
+
+  z-index: -1;
+
+  opacity: 0.45;
+
+  background:
+    repeating-radial-gradient(
+      ellipse at center,
+      transparent 0,
+      transparent 18px,
+      rgba(183, 250, 121, 0.085) 19px,
+      transparent 20px
+    );
+
+  border-radius: 50%;
+
+  animation:
+    phoenix-orbit 22s ease-in-out infinite alternate;
+}
+
+.phoenix-login-card {
+  width: 100%;
+  max-width: 440px;
+
+  padding: 38px;
+
+  background: rgba(18, 24, 30, 0.96);
+
+  border: 1px solid #303c42;
+  border-radius: 26px;
+
+  box-shadow:
+    0 35px 100px rgba(0, 0, 0, 0.4);
+
+  animation:
+    phoenix-enter 600ms ease-out both;
+}
+
+.phoenix-login-card input {
+  min-height: 50px;
+}
+
+.phoenix-login-card button[type="submit"] {
+  transition:
+    transform var(--transition),
+    box-shadow var(--transition);
+}
+
+.phoenix-login-card button[type="submit"]:hover {
+  box-shadow:
+    0 8px 35px rgba(183, 250, 121, 0.15);
+}
+
+/* =========================================================
+   ANIMATIONS
+   ========================================================= */
+
+@keyframes phoenix-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes phoenix-grow {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes phoenix-rise {
+  from {
+    transform: scaleY(0);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes phoenix-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.app main > :is(
+  .p3,
+  .panel,
+  .hero-grid,
+  .sales-page,
+  .finance-page,
+  .reports-page,
+  .market-grid,
+  .market-intelligence-hero,
+  .market-kpis,
+  .overview-intelligence-grid
+) {
+  animation:
+    phoenix-enter 420ms ease-out backwards;
+}
+
+.p3-kpis article,
+.lab-stats > div,
+.sales-card,
+.finance-card,
+.market-kpi,
+.report-kpi {
+  animation:
+    phoenix-enter 400ms ease-out backwards;
+}
+
+.p3-kpis article:nth-child(2),
+.lab-stats > div:nth-child(2),
+.sales-card:nth-child(2),
+.finance-card:nth-child(2),
+.market-kpi:nth-child(2),
+.report-kpi:nth-child(2) {
+  animation-delay: 55ms;
+}
+
+.p3-kpis article:nth-child(3),
+.lab-stats > div:nth-child(3),
+.sales-card:nth-child(3),
+.finance-card:nth-child(3),
+.market-kpi:nth-child(3),
+.report-kpi:nth-child(3) {
+  animation-delay: 110ms;
+}
+
+.p3-kpis article:nth-child(4),
+.lab-stats > div:nth-child(4),
+.sales-card:nth-child(4),
+.finance-card:nth-child(4),
+.market-kpi:nth-child(4),
+.report-kpi:nth-child(4) {
+  animation-delay: 165ms;
+}
+
+.p3-kpis article:nth-child(5),
+.lab-stats > div:nth-child(5) {
+  animation-delay: 220ms;
+}
+
+.p3-chart > svg {
+  animation:
+    phoenix-fade 700ms ease-out both;
+}
+
+/* =========================================================
+   POINTER INTERACTIONS
+   ========================================================= */
+
+@media (hover: hover) and (pointer: fine) {
+  .app main :is(
+    .hero-card,
+    .finance-card,
+    .sales-card,
+    .market-kpi,
+    .report-kpi,
+    .p3-kpis article,
+    .lab-stats > div
+  ):hover {
+    transform: translateY(-4px);
+
+    border-color: rgba(183, 250, 121, 0.25);
+
+    box-shadow:
+      0 15px 35px rgba(0, 0, 0, 0.25),
+      0 0 18px rgba(183, 250, 121, 0.035);
+  }
+}
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (max-width: 1180px) {
+  .sidebar {
+    width: 215px;
+    padding: 22px 12px;
+  }
+
+  .app > main {
+    width: calc(100% - 215px);
+    margin-left: 215px;
+
+    padding: 26px 24px 55px;
+  }
+
+  .sidebar .nav-item {
+    gap: 10px;
+
+    padding: 11px 10px;
+    font-size: 12px;
+  }
+
+  .sidebar .brand {
+    gap: 8px;
+  }
+
+  .brand strong {
+    font-size: 18px;
+  }
+
+  .app main .panel {
+    padding: 19px;
+  }
+
+  .topbar {
+    align-items: flex-start;
+  }
+}
+
+/* =========================================================
+   IPAD AND MOBILE NAVIGATION
+   ========================================================= */
+
+@media (max-width: 960px) {
+  .app {
+    flex-direction: column;
+  }
+
+  .app .sidebar {
+    position: sticky;
+
+    top: 0;
+    left: auto;
+
+    width: 100%;
+    height: auto;
+
+    padding: 12px 16px;
+
+    gap: 12px;
+
+    background: rgba(14, 18, 23, 0.96);
+
+    backdrop-filter: blur(20px);
+
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+
+    z-index: 30;
+  }
+
+  .app .sidebar .brand {
+    margin: 0;
+    padding: 0 4px;
+  }
+
+  .app .sidebar .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .app .sidebar .brand-mark svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .app .sidebar .brand small {
+    display: none;
+  }
+
+  .app .sidebar nav {
+    display: flex;
+
+    gap: 7px;
+
+    width: 100%;
+
+    overflow-x: auto;
+
+    padding-bottom: 4px;
+
+    scrollbar-width: thin;
+
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app .sidebar nav::before {
+    display: none;
+  }
+
+  .app .sidebar .nav-item {
+    width: auto;
+
+    flex-shrink: 0;
+
+    min-height: 44px;
+
+    white-space: nowrap;
+
+    padding: 10px 14px;
+  }
+
+  .app .sidebar .side-note {
+    display: none;
+  }
+
+  .app > main {
+    width: 100%;
+    max-width: 100%;
+
+    margin-left: 0;
+
+    padding: 24px 20px 55px;
+  }
+
+  .app main .topbar {
+    margin-bottom: 20px;
+    padding-bottom: 20px;
+  }
+
+  .app main .lab.panel {
+    padding: 19px;
+  }
+
+  .app main .lab-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* =========================================================
+   SMALL SCREENS
+   ========================================================= */
+
+@media (max-width: 600px) {
+  .app > main {
+    padding: 20px 14px 50px;
+  }
+
+  .app main .panel {
+    padding: 16px;
+    border-radius: 17px;
+  }
+
+  .app main :is(
+    .market-intelligence-hero,
+    .sales-hero,
+    .finance-hero,
+    .reports-hero,
+    .p3-hero > .panel:first-child,
+    .phoenix-report
+  ) {
+    padding: 20px;
+    border-radius: 18px;
+  }
+
+  .app main .topbar {
+    gap: 13px;
+  }
+
+  .topbar .actions {
+    width: 100%;
+  }
+
+  .topbar h1 {
+    font-size: 28px;
+  }
+
+  .topbar .muted {
+    font-size: 12px;
+  }
+
+  .app main .p3-kpis {
+    gap: 10px;
+  }
+
+  .app main .p3-kpis article {
+    padding: 14px;
+  }
+
+  .p3 .p3-kpis article strong {
+    font-size: 19px;
+  }
+
+  .app main .lab.panel {
+    padding: 16px;
+  }
+
+  .lab .lab-stats > div {
+    padding: 13px;
+  }
+
+  .lab .lab-stats dd {
+    font-size: 18px;
+  }
+
+  .app main :is(
+    select,
+    input,
+    textarea
+  ) {
+    font-size: 16px;
+  }
+
+  .phoenix-login-card {
+    padding: 25px;
+  }
+}
+
+/* =========================================================
+   ACCESSIBILITY
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+
+    transition-duration: 0.01ms !important;
+
+    scroll-behavior: auto !important;
+  }
+}
