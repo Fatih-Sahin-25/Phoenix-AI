@@ -3003,11 +3003,9 @@ width: 210px;
 main {
 margin-left: 210px;
 
-```
 width: calc(100% - 210px);
 
 padding: 25px;
-```
 
 }
 
