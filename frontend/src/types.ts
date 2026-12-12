@@ -112,11 +112,12 @@ export interface Dashboard {
 
 export interface SalesDaily {
   date: string;
-  revenue: number;
+  revenue: number | null;
   orders: number;
 }
 
 export interface SalesProduct {
+  product_id: number;
   product: string;
   units_sold: number;
   revenue: number;
@@ -125,12 +126,14 @@ export interface SalesProduct {
 export interface SalesSummary {
   total_revenue: number;
   total_orders: number;
-  today_revenue: number;
+  average_order_value: number;
+  today_revenue: number | null;
   today_orders: number;
-  growth_percent: number;
+  growth_percent: number | null;
 }
 
 export interface SalesData {
+  status: "OK" | "NO_ORDERS" | "UNSUPPORTED_CURRENCY" | "AMBIGUOUS_SOURCE";
   mode: string;
   data_source: string;
 
@@ -139,7 +142,7 @@ export interface SalesData {
     end: string;
   };
 
-  summary: SalesSummary;
+  summary: SalesSummary | null;
 
   daily_sales: SalesDaily[];
 
