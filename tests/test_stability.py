@@ -23,6 +23,9 @@ with patch.dict(os.environ, DATABASE_URL="sqlite://", ENVIRONMENT="test",
     from backend.database import Base, get_db
     from backend.finance_engine import calculate_finances
     from backend.overview import build_overview
+    from backend.periods import bounds
+    from backend.advisor import Context, analyze_workspace
+    from backend.models import InventorySnapshot
     from backend.main import app
     from backend.models import Cost, MarketingMetric, Order, OrderItem, Product, ProductSnapshot, User
     from backend.product_engine import calculate_product_scores
@@ -542,3 +545,147 @@ class StabilityTests(unittest.TestCase):
         self.windows()
         self.assertEqual(len(calls), 4)
         self.assertTrue(all(c.lstrip().startswith("SELECT") for c in calls))
+
+    def review(self, user=2, **profile):
+        return self.client.post("/api/analysis", json=profile,
+                                headers={"Authorization": "Bearer " + create_access_token(user)})
+
+    def test_analysis_contract(self):
+        for endpoint in ("analysis", "scenario"):
+            self.assertEqual(self.client.post("/api/" + endpoint, json={}).status_code, 401)
+            self.assertEqual(self.client.post("/api/" + endpoint, json={}, headers={
+                "Authorization": "Bearer " + create_access_token(1)}).status_code, 403)
+        self.assertEqual(self.review(3).status_code, 200)
+        for profile in ({"goal": "unknown"}, {"period": "all"}, {"risk": "x"},
+                        {"capital": -1}, {"target_margin": 101}, {"owner": 42}):
+            self.assertEqual(self.review(**profile).status_code, 422)
+
+    def test_month_leap_year_and_week_boundary(self):
+        self.assertEqual(bounds("month", date(2024, 3, 1), True),
+                         (date(2024, 1, 1), date(2024, 1, 31), date(2024, 2, 1), date(2024, 2, 29)))
+        self.assertEqual(bounds("week", date(2024, 1, 1), True)[2:], (date(2023, 12, 25), date(2023, 12, 31)))
+        self.assertEqual(bounds("year", date(2025, 6, 1), True)[2:], (date(2024, 1, 1), date(2024, 12, 31)))
+
+    def test_all_periods_empty(self):
+        for period in ("day", "week", "month", "year", "7d", "30d", "90d"):
+            for closed in (True, False):
+                data = self.review(period=period, closed=closed).json()
+                self.assertIsNone(data["current"]["profit"])
+                self.assertIsNone(data["forecast"])
+                self.assertEqual(data["plans"][0]["id"], "quality")
+                self.assertEqual(data["daily"][-1]["date"], data["current"]["end"])
+
+    def test_product_and_market_demo(self):
+        with patch.object(settings, "environment", "development"), patch.object(settings, "demo_mode", True):
+            self.request("demo/seed", 3, "POST")
+            data = self.review().json()
+        self.assertEqual(data["mode"], "DEMO MODE")
+        self.assertTrue(data["read_only"])
+        self.assertEqual(len(data["products"]), 5)
+        self.assertEqual(len(data["markets"]), 3)
+        self.assertEqual(sum(m["orders"] for m in data["markets"]), 21)
+        self.assertTrue(all(not m["products"] for m in data["markets"]))
+        self.assertTrue(all(p["score"] is not None for p in data["products"]))
+        self.assertAlmostEqual(sum(p["revenue"] for p in data["products"]), data["current"]["revenue"])
+        self.assertTrue(all(p["forecast"] is None for p in data["products"]))
+        self.assertEqual(data["external_market"], "UNAVAILABLE")
+
+    def test_reconciled_destinations(self):
+        p = self.product()
+        order = self.sales_order("a", 0, 10)
+        order.country = "Germany"
+        self.db.add(OrderItem(product_id=p.id, order_id=order.id, unit_price=5, quantity=2))
+        self.db.commit()
+        self.assertEqual(self.review().json()["markets"][0]["products"][0]["units"], 2)
+        order.total = 11
+        self.db.commit()
+        self.assertEqual(self.review().json()["markets"][0]["products"], [])
+
+    def test_score_history_requires_stock(self):
+        p = self.history(14)
+        p.inventory = 6
+        for row in self.db.query(ProductSnapshot):
+            row.revenue, row.units_sold = 100, 4
+        self.db.commit()
+        item = self.review(closed=True).json()["products"][0]
+        self.assertEqual(item["risk"], "Short coverage")
+        self.assertEqual(item["forecast"], 28)
+        self.assertEqual(item["gross"], 140)
+        self.assertTrue(all(day["score"] is None for day in item["series"]))
+        self.db.add(InventorySnapshot(product_id=p.id, captured_at=datetime.combine(
+            self.today - timedelta(days=1), datetime.min.time()), quantity=6))
+        self.db.commit()
+        item = self.review(closed=True).json()["products"][0]
+        self.assertEqual(item["series"][-1]["score"], item["score"]["value"])
+        self.assertTrue(0 <= item["score"]["value"] <= 100)
+
+    def test_duplicate_snapshot_invalidates_contribution(self):
+        p = self.history(7)
+        self.db.add(ProductSnapshot(product_id=p.id, captured_at=datetime.combine(
+            self.today - timedelta(days=2), datetime.min.time()), cost=0))
+        self.db.commit()
+        data = self.review(closed=True).json()
+        self.assertIsNone(data["current"]["profit"])
+        self.assertIsNone(data["products"][0]["gross"])
+        self.assertIsNone(data["products"][0]["score"])
+
+    def test_currency_blocks_aggregates(self):
+        self.history(7)
+        self.db.query(Order).first().currency = "USD"
+        self.db.commit()
+        data = self.review(closed=True).json()
+        self.assertIsNone(data["current"]["revenue"])
+        self.assertIsNone(data["products"][0]["revenue"])
+        self.assertIsNone(data["markets"][0]["revenue"])
+
+    def test_forecast_and_anomaly(self):
+        self.history(30)
+        data = self.review(period="30d", closed=True).json()
+        self.assertEqual(data["forecast"], 700)
+        self.assertEqual(data["weekdays"], [100] * 7)
+        self.db.query(Order).order_by(Order.created_at.desc()).first().total = 200
+        self.db.commit()
+        self.assertEqual(self.review(period="30d", closed=True).json()["anomaly"]["baseline"], 100)
+
+    def test_personalization_and_memory(self):
+        self.history(7)
+        data = self.review(closed=True, target_margin=30, goal="profit", avoid=["margin"]).json()
+        self.assertEqual(data["plans"][0]["id"], "margin")
+        self.assertTrue(data["plans"][0]["revisit"])
+        self.assertFalse(self.review(closed=True, target_margin=30).json()["plans"][0]["revisit"])
+        plans = self.review(closed=True, goal="retention").json()["plans"]
+        self.assertEqual(plans[0]["id"], "stock")
+        self.assertEqual(next(p["priority"] for p in plans if p["id"] == "retention"), 70)
+
+    def test_provider_fallback_and_minimization(self):
+        from unittest.mock import Mock
+        provider = Mock()
+        provider.describe.side_effect = RuntimeError("offline")
+        data = analyze_workspace(self.db, Context(), narrator=provider)
+        self.assertEqual(set(provider.describe.call_args.args[0]), {"start", "end", "profit"})
+        self.assertIn("Verify", data["summary"])
+
+    def test_scenario_reconciliation_and_required_inputs(self):
+        auth = {"Authorization": "Bearer " + create_access_token(2)}
+        body = dict(gross=150, discounts=10, refunds=20, tax=20, goods=30, shipping=5,
+                    fees=5, marketing=10, fixed=20, opening=45, receipts=20, payments=30)
+        result = self.client.post("/api/scenario", headers=auth, json=body).json()
+        self.assertEqual(result, dict(net=100, contribution=50, profit=30, margin=30,
+                                      break_even=40, flow=-10, closing=35))
+        body["goods"] = 100
+        self.assertIsNone(self.client.post("/api/scenario", headers=auth, json=body).json()["break_even"])
+        del body["tax"]
+        self.assertEqual(self.client.post("/api/scenario", headers=auth, json=body).status_code, 422)
+
+    def test_memory_success_is_context_not_proof(self):
+        self.history(7)
+        data = self.review(closed=True, target_margin=30, worked=["margin"]).json()
+        self.assertIn("earlier successful review", data["plans"][0]["action"])
+        self.assertNotIn("earlier successful review",
+                         self.review(closed=True, target_margin=30).json()["plans"][0]["action"])
+
+    def test_exact_anomaly_threshold(self):
+        self.history(30)
+        self.db.query(Order).order_by(Order.created_at.desc()).first().total = 70
+        self.db.commit()
+        self.assertEqual(self.review(period="30d", closed=True).json()["anomaly"]["revenue"], 70)
