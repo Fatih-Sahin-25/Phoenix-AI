@@ -11,6 +11,7 @@ from backend.database import get_db
 from backend.demo import data_mode, has_business_data, seed_demo_data
 from backend.intelligence import analyze
 from backend.finance_engine import calculate_finances
+from backend.overview import build_overview
 from backend.product_engine import calculate_product_scores
 from backend.sales_engine import calculate_sales
 from backend.reports import generate_daily_report
@@ -812,6 +813,7 @@ def dashboard(
     ),
 ):
     finance = calculate_finances(db)
+    windows = build_overview(db, detailed=has_pro_access(current_user))
     system = {
         "name": settings.app_name,
         "version": "0.1.0",
@@ -826,6 +828,7 @@ def dashboard(
         summary = {k: finance[k] for k in overview}
         return {
             "system": system,
+            "overview": windows,
             "finance": summary,
             "intelligence": analyze(
                 {**summary, "currency_supported": finance["currency_supported"], "currencies": []},
@@ -836,6 +839,7 @@ def dashboard(
     report = generate_daily_report(db, finance=finance)
     return {
         "system": system,
+        "overview": windows,
         "products": report["products"],
         "finance": finance,
         "daily_report": report,
