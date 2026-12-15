@@ -59,7 +59,10 @@ import type {
   SalesData,
 } from "./types";
 
+import { Settings2, Bell, PanelLeft, X } from "lucide-react";
+
 type Page =
+  | "Settings"
   | "Overview"
   | "Market Intelligence"
   | "Products"
@@ -73,8 +76,10 @@ type Page =
 
 import "./style.css";
 import "./phoenix.css";
+import "./personal.css";
 
 const navigationIcons = {
+  Settings: Settings2,
   Overview: LayoutDashboard,
   "Market Intelligence": Globe2,
   Products: Package,
@@ -88,6 +93,7 @@ const navigationIcons = {
 };
 
 const pageDescriptions: Record<Page, string> = {
+  Settings: "Customize your workspace and review your account.",
   Overview: "Your business at a glance. Observe, analyze and decide.",
   "Market Intelligence": "Explore your markets and discover where your customers are.",
   Products: "Understand product performance, profitability and inventory.",
@@ -429,9 +435,90 @@ function LoginPage({
 /* APP */
 /* ========================================================= */
 
+type DisplayOptions = {theme:"Dark"|"Light"|"System"; reduced:boolean; compact:boolean};
+const displayKey="phoenix.display.v1";
+function loadDisplay():DisplayOptions {
+  try {
+    const v=JSON.parse(localStorage.getItem(displayKey)||"{}");
+    return {theme:v.theme==="Light"||v.theme==="System"?v.theme:"Dark",
+      reduced:v.reduced===true,compact:v.compact===true};
+  } catch {return {theme:"Dark",reduced:false,compact:false};}
+}
+
+function signalKey(s:Recommendation) {
+  return JSON.stringify([s.id,s.kind,s.priority,s.title,s.body,s.review,s.window,s.evidence]);
+}
+
+function Preferences({options,change,user,data,saved}:{
+  options:DisplayOptions;change:(v:DisplayOptions)=>void;user:AuthUser;data:Dashboard|null;saved:boolean
+}){
+  return <section className="settings-grid">
+    <article className="panel appearance">
+      <p className="eyebrow">PERSONALIZATION</p><h2>Appearance</h2>
+      <div className="theme-grid">
+        {(["Dark","Light","System"] as const).map(t=>
+          <button key={t} aria-pressed={t===options.theme} onClick={()=>change({...options,theme:t})}>
+            <span className={"preview preview-"+t} aria-hidden="true"><i/><i/><i/></span>{t}
+          </button>)}
+      </div>
+      <label><input type="checkbox" checked={options.reduced} onChange={e=>change({...options,reduced:e.target.checked})}/> Reduce motion</label>
+      <label><input type="checkbox" checked={options.compact} onChange={e=>change({...options,compact:e.target.checked})}/> Compact desktop sidebar</label>
+      <p role="status">{saved?"Display preferences are shared on this browser. System motion restrictions always apply.":"Browser storage unavailable. Changes apply until reload."}</p>
+    </article>
+    <article className="panel"><p className="eyebrow">ACCOUNT</p><h2>{user.username}</h2>
+      <dl>{Object.entries({"Assigned plan":user.plan,Role:user.role.replace(/_/g," "),"Data mode":data?.system?.mode??"Unavailable",
+        "System version":data?.system?.version??"Unavailable","Intelligence version":data?.intelligence?.version??"Unavailable"}).map(([label,v])=>
+        <div key={label}><dt>{label}</dt><dd>{v}</dd></div>)}</dl>
+      <p>Billing and payment status are unavailable.</p>
+    </article>
+    <article className="panel privacy"><h2>Privacy & session</h2>
+      <p>Use synthetic data only. Search runs in this page. Read markers and business memory reset on reload or logout. Export memory privately before leaving. Session preferences can be sent to the analysis API. Memory exports are unencrypted.</p>
+    </article>
+  </section>;
+}
+
 function App() {
   const [user, setUser] =
     useState<AuthUser | null>(null);
+
+  const [display,change]=useState(loadDisplay);
+  const [saved,persisted]=useState(true);
+  const [popup,open]=useState<"Search"|"Notifications"|null>(null);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [query,search]=useState("");
+  const [category,filter]=useState("all");
+  const [unreadOnly,limit]=useState(false);
+  const [read,mark]=useState<Set<string>>(()=>new Set());
+  useEffect(()=>{
+    const root=document.documentElement;
+    const scheme=window.matchMedia("(prefers-color-scheme: light)");
+    const apply=()=>{root.dataset.theme=display.theme==="System"?(scheme.matches?"Light":"Dark"):display.theme;};
+    apply();
+    root.classList.toggle("less-motion",display.reduced);
+    scheme.addEventListener("change",apply);
+    try {localStorage.setItem(displayKey,JSON.stringify(display));persisted(true);} catch {persisted(false);}
+    return ()=>scheme.removeEventListener("change",apply);
+  },[display]);
+  useEffect(()=>{
+    if(!popup)return;
+    const box=dialog.current;
+    box?.showModal();
+    box?.querySelector("input")?.focus();
+    return ()=>box?.close();
+  },[popup]);
+  function launch(mode:"Search"|"Notifications"){
+    search("");filter("all");limit(false);open(mode);
+  }
+  useEffect(()=>{
+    if(!user)return;
+    function keys(e:KeyboardEvent){
+      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){
+        e.preventDefault();launch("Search");
+      }
+    }
+    window.addEventListener("keydown",keys);
+    return ()=>window.removeEventListener("keydown",keys);
+  },[user]);
 
   const [authChecking, setAuthChecking] =
     useState(true);
@@ -530,6 +617,7 @@ function App() {
   const requestId = useRef(0);
 
   const handleLogout = () => {
+    mark(new Set()); open(null); search("");
     requestId.current++;
     setLoading(false);
     logout();
@@ -665,7 +753,7 @@ function App() {
 
   const allowedPages: Page[] =
     !hasProAccess
-      ? ["Overview"]
+      ? ["Overview","Settings"]
       : [
           "Overview",
           "Market Intelligence",
@@ -677,6 +765,7 @@ function App() {
           "Phoenix AI",
           "Business Memory",
           "Teach Phoenix",
+          "Settings",
         ];
 
 
@@ -703,13 +792,58 @@ function App() {
   const recommendations =
     data?.intelligence?.signals ?? [];
 
+  const uniqueSignals=new Map<string,Recommendation>();
+  for(const s of [...recommendations,...(data?.overview?.windows["7-live"]?.signals??[])]){
+    const prior=uniqueSignals.get(s.id);
+    if(!prior||prior.priority<s.priority)uniqueSignals.set(s.id,s);
+  }
+  const signals=Array.from(uniqueSignals.values())
+    .sort((a,b)=>b.priority-a.priority);
+  const unread=signals.filter(s=>!read.has(signalKey(s))).length;
+  const matches=(value:string)=>value.toLowerCase().includes(query.trim().toLowerCase());
+  const pages=allowedPages.filter(p=>matches(p+" "+pageDescriptions[p]));
+  const results=signals.filter(s=>matches([s.title,s.body,s.review,s.kind].join(" "))&&
+    (category==="all"||s.kind===category)&&(!unreadOnly||!read.has(signalKey(s))));
+  function go(p:Page){
+    open(null); setPage(p);
+    window.scrollTo({top:0,behavior:"instant"});
+    requestAnimationFrame(()=>document.querySelector(".sidebar [aria-current]")?.scrollIntoView({block:"nearest",inline:"nearest"}));
+  }
+
 
   /* ========================================================= */
   /* RENDER */
   /* ========================================================= */
 
   return (
-    <div className="app">
+    <div className={display.compact?"app compact-nav":"app"}>
+      {popup&&<dialog ref={dialog} className="command-box" aria-label={popup} onCancel={()=>open(null)}>
+        <div className="command-head"><h2>{popup}</h2><button aria-label="Close" onClick={()=>open(null)}><X size={18}/></button></div>
+        <input type="search" aria-label="Search workspace" placeholder={popup==="Search"?"Find pages and signals":"Find signals"}
+          value={query} onChange={e=>search(e.target.value)}/>
+        {popup==="Search"&&<div className="quick-links">{pages.map(p=><button key={p} onClick={()=>go(p)}>{p}</button>)}</div>}
+        <p>Dashboard and seven-day signals · includes today · highest priority first</p>
+        <div className="signal-tools">
+          <select aria-label="Signal category" value={category} onChange={e=>filter(e.target.value)}>
+            <option value="all">All categories</option><option value="risk">Risks</option>
+            <option value="attention">Checks</option><option value="positive">Opportunities</option>
+          </select>
+          <label><input type="checkbox" checked={unreadOnly} onChange={e=>limit(e.target.checked)}/> Unread only</label>
+          <button disabled={!results.some(s=>!read.has(signalKey(s)))} onClick={()=>mark(new Set([...read,...results.map(signalKey)]))}>Mark shown as read</button>
+        </div>
+        <p role="status">{!data?"Signals unavailable":results.length+" shown · "+unread+" unread overall"}</p>
+        {results.map(s=>{
+          const id=signalKey(s),seen=read.has(id);
+          return <article key={s.id} data-kind={s.kind}>
+            <small>{seen?"Read":"Unread"} · {s.level} · Priority {s.priority}/100</small>
+            <h3>{s.title}</h3><p>{s.body} {s.review}</p>
+            {s.window&&<p>{s.window.start} – {s.window.end}</p>}
+            <button onClick={()=>{const next=new Set(read);if(seen)next.delete(id);else next.add(id);mark(next);}}>
+              {seen?"Mark unread":"Mark read"}</button>
+          </article>;
+        })}
+        <p>Read status lasts until reload or logout.</p>
+      </dialog>}
       <aside className="sidebar">
 
         <div className="brand">
@@ -720,12 +854,14 @@ function App() {
           </div>
         </div>
 
+        <button className="rail-toggle" aria-label="Compact sidebar" aria-pressed={display.compact}
+          onClick={()=>change({...display,compact:!display.compact})}><PanelLeft size={18}/>{!display.compact&&"Collapse"}</button>
         <nav aria-label="Main navigation">
           {allowedPages.map((item) => {
             const NavigationIcon = navigationIcons[item];
             return (
               <button
-                key={item}
+                key={item} title={item} aria-label={item}
                 type="button"
                 className={activePage === item ? "nav-item active" : "nav-item"}
                 aria-current={activePage === item ? "page" : undefined}
@@ -784,6 +920,8 @@ function App() {
 
 
           <div className="actions">
+            <button className="icon-btn" title="Search (Ctrl / ⌘ K)" aria-label="Search" onClick={()=>launch("Search")}><Search size={18}/></button>
+            <button className="icon-btn inbox" aria-label={"Notifications · "+unread+" unread"} onClick={()=>launch("Notifications")}><Bell size={18}/>{unread>0&&<b>{unread}</b>}</button>
 
             <span
               style={{
@@ -905,7 +1043,8 @@ function App() {
         )}
 
 
-        {hasProAccess && <Workspace key={user.id} user={user.id} page={activePage} dashboard={data} />}
+        {activePage==="Settings"&&<Preferences options={display} change={change} user={user} data={data} saved={saved}/>}
+        {hasProAccess && <Workspace key={user.id} user={user.id} page={activePage==="Settings"?"Overview":activePage} dashboard={data} />}
 
         {activePage === "Market Intelligence" && marketData?.mode === "DEMO" &&
           <details className="lab panel">
