@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Sparkles as AdvisorIcon, BookOpen as MemoryIcon, SlidersHorizontal as TeachIcon,
   LayoutDashboard,
   ChartNoAxesCombined,
   FileText,
@@ -65,7 +66,10 @@ type Page =
   | "Sales"
   | "Finance"
   | "Strategies"
-  | "Reports";
+  | "Reports"
+  | "Phoenix AI"
+  | "Business Memory"
+  | "Teach Phoenix";
 
 import "./style.css";
 import "./phoenix.css";
@@ -78,6 +82,9 @@ const navigationIcons = {
   Finance: Wallet,
   Strategies: Target,
   Reports: FileText,
+  "Phoenix AI": AdvisorIcon,
+  "Business Memory": MemoryIcon,
+  "Teach Phoenix": TeachIcon,
 };
 
 const pageDescriptions: Record<Page, string> = {
@@ -87,6 +94,9 @@ const pageDescriptions: Record<Page, string> = {
   Sales: "Track revenue, demand and sales development.",
   Finance: "Understand your costs, margins and financial performance.",
   Strategies: "Turn business insights into informed decisions.",
+  "Phoenix AI": "Explore the evidence behind your next decision.",
+  "Business Memory": "Review saved decisions and record what worked.",
+  "Teach Phoenix": "Set your objectives, limits and risk preferences.",
   Reports: "Review business performance and strategic recommendations.",
 };
 
@@ -664,6 +674,9 @@ function App() {
           "Finance",
           "Strategies",
           "Reports",
+          "Phoenix AI",
+          "Business Memory",
+          "Teach Phoenix",
         ];
 
 
@@ -716,8 +729,9 @@ function App() {
                 type="button"
                 className={activePage === item ? "nav-item active" : "nav-item"}
                 aria-current={activePage === item ? "page" : undefined}
-                onClick={() => {
+                onClick={({currentTarget:eventTarget}) => {
                   setPage(item);
+                  eventTarget.scrollIntoView({block:"nearest",inline:"nearest"});
                   window.scrollTo({ top: 0, behavior: "auto" });
                 }}
               >
