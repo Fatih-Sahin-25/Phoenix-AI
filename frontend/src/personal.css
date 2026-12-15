@@ -109,3 +109,69 @@ html.less-motion,html.less-motion *,html.less-motion *::before,html.less-motion 
  html[data-theme=Light] .app .market-stage path {stroke:#e2edef}
  html[data-theme=Light] .app .panel .negative {color:#9e2234!important}
 }
+
+/* Phase 8F · Contrast, long names and touch controls */
+@media screen {
+  .app main .opportunity-info :is(strong,small),
+  .app main .market-row .country-name {
+    overflow-wrap:anywhere;white-space:normal;overflow:visible;text-overflow:clip;
+  }
+  .app main .opportunity-info {min-width:0}
+  .app main .quality.good {background:#153928;color:#adf4c9}
+  .app main .lab summary,.app main .p3 summary {min-height:44px;cursor:pointer}
+  .app .sidebar .nav-item:hover {color:var(--text)}
+  html[data-theme=Light] .app :is(.period>div,.sales-period-info>div,.sales-disclaimer,
+    .complete-data,.reports-meta-item,.reports-disclaimer,.reports-readonly,.report-market-stats,
+    .market-live-status,.map-overlay,.opportunity-card,.market-row,.live-badge,
+    .report-recommendation,.report-insight,.score-component,.sales-chart-bar-wrap,
+    .report-quality-box,.report-missing-list,.report-market-highlight,.score-review,.score-stats>div) {
+    background:#edf4f6!important;border-color:#cddde3!important;color:#163242!important;
+  }
+  html[data-theme=Light] .app :is(.status,.tag,.quality.good,.sales-mode,.finance-mode,
+    .score,.report-quality.good,.report-status-online,.opportunity-score,.live-badge) {
+    background:#dbf3e7!important;color:#155338!important;border-color:#abd8bf!important;
+  }
+  html[data-theme=Light] .app :is(.missing-data,.quality.warning,.report-quality.warning) {
+    background:#fff1d2!important;color:#754407!important;
+  }
+  html[data-theme=Light] .app :is(.period,.sales-period-info,.complete-data,.opportunity-info,.map-overlay,
+    .sales-signal,.market-live-status,.reports-meta,.report-market-stats,.market-row,.report-kpi,.sales-card,.finance-card,
+    .intelligence-item,.market-kpi,.hero-card,.product-performance,.overview-focus-card) :is(span,strong,small) {
+    color:#223c4c!important;
+  }
+  html[data-theme=Light] .app :is(.sales-chart-value,.sales-chart-column small,.report-status-online,.reports-priority-status) {color:#185440!important}
+  html[data-theme=Light] .app .market-table .market-row:hover {background:#dceee8!important}
+  html[data-theme=Light] .app :is(.lab button,.actions button):hover {border-color:#428563!important}
+  html[data-theme=Light] .app .p3-chart .profit {color:#11673a!important}
+  html[data-theme=Light] .app .p3-chart .revenue {color:#1852a0!important}
+}
+@media(max-width:540px){
+  .app .opportunity-card {grid-template-columns:24px minmax(0,1fr) 55px;gap:7px}
+  .app .opportunity-card :is(.opportunity-icon,.arrow){display:none}
+  .app .panel-head {flex-wrap:wrap}
+  .app .market-row .country-name {min-width:0}
+  .app main .lab :is(input,textarea,select){font-size:16px}
+}
+
+@media screen {
+  .app .sidebar .nav-item:not(.active):hover {background:#23313b;color:#f5fbff}
+  html[data-theme=Light] .app .sidebar .nav-item:not(.active):hover {background:#e2eee8;color:#173b2c}
+  html[data-theme=Light] .app :is(.top-seller,.top-seller-rank,.market-row>span:last-child,.country-name small,
+    .sales-signal-icon,.sales-card-icon,.finance-card-icon,.market-kpi-icon,.opportunity-icon,.overview-focus-icon,.hero-icon) {
+    background:#e1eee9!important;color:#134933!important;border-color:#b4d2c7!important
+  }
+  html[data-theme=Light] .app .top-seller span {color:#185440!important}
+  html[data-theme=Light] .phoenix-login-card :is(strong,small) {color:#163243!important}
+  .app .market-row {min-width:920px;font-size:12px}
+  .app .market-row :is(.country-name strong,span) {white-space:normal;overflow-wrap:anywhere}
+  .app .market-row :is(.country-name small,span:last-child),.app .market-head,.app .opportunity-info span,
+  .app .opportunity-info small,.app .sales-disclaimer,.app .reports-disclaimer,.app .quality {font-size:11px}
+  .app .market-table {overflow-x:auto}
+  .app main .opportunity-card .arrow {width:16px}
+  .app .sales-signal p,.app .top-seller p {font-size:12px}
+}
+@media screen {
+  html[data-theme=Light] .phoenix-login-card > div:last-child,
+  html[data-theme=Light] .phoenix-login-card span,
+  html[data-theme=Light] .phoenix-login-card input::placeholder {color:#465d70!important}
+}
