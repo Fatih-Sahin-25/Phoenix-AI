@@ -817,7 +817,7 @@ function App() {
 
   return (
     <div className={display.compact?"app compact-nav":"app"}>
-      {popup&&<dialog ref={dialog} className="command-box" aria-label={popup} onCancel={()=>open(null)}>
+      {popup&&<dialog ref={dialog} className="command-box" aria-label={popup} onCancel={()=>open(null)} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();open(null);}}}>
         <div className="command-head"><h2>{popup}</h2><button aria-label="Close" onClick={()=>open(null)}><X size={18}/></button></div>
         <input type="search" aria-label="Search workspace" placeholder={popup==="Search"?"Find pages and signals":"Find signals"}
           value={query} onChange={e=>search(e.target.value)}/>
@@ -1831,7 +1831,7 @@ function MarketIntelligencePage({
             </div>
 
             <span className="tag">
-              LIVE
+              {data.mode === "DEMO" ? "DEMO DATA" : "MARKET DATA"}
             </span>
           </div>
 
