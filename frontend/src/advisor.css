@@ -1,0 +1,52 @@
+/* Phase 8D · Decision workspace */
+.app main .mind-banner {
+  display:flex;align-items:center;gap:22px;padding:24px;
+  background:radial-gradient(ellipse at 5% 90%,#294735,transparent 58%),linear-gradient(110deg,#122220,#121a21);
+  border:1px solid #335245;border-radius:21px;
+}
+.mind-banner svg {width:clamp(72px,9vw,112px);flex:none}
+.app main .mind-banner h2 {margin:0;font-size:clamp(22px,2.4vw,36px);letter-spacing:-.05em}
+.app main .mind-banner p {margin:6px 0 0;max-width:65ch}
+.app main .advisor {display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,1.65fr);gap:18px}
+.ask-list {display:grid;gap:8px}
+.app main .advisor .ask-list button {
+  min-height:50px;text-align:left;white-space:normal;border-radius:14px;
+  padding:13px 15px;font-size:14px;background:#17212a;border:1px solid #2b3946;color:#dce7ed;
+}
+.app main .advisor .ask-list button:hover {border-color:#86bd79}
+.app main .advisor .ask-list button[aria-pressed=true] {
+  background:#243829;color:#c5ff97;border-color:#759e61;
+}
+.answer-card {padding:clamp(17px,2.2vw,32px);border:1px solid #31414a;border-radius:20px;
+  background:linear-gradient(135deg,#19282b,#12191f);overflow-wrap:anywhere}
+.answer-card small {font-size:11px;letter-spacing:.13em}
+.app main .advisor .answer-card h3 {font-size:21px;line-height:1.28}
+.app main .answer-card h3+p {font-size:17px;color:#edfaf6}
+.answer-card .basis {padding:17px;border-radius:14px;background:#0e171c;margin:18px 0;border-left:3px solid #79d6b3}
+.app main .mind .memory-event {border-left:2px solid #7fbd99;padding:16px 18px;background:#111b22;border-radius:0 16px 16px 0;overflow-wrap:anywhere}
+.app main .mind .memory-event strong {display:block;margin-top:8px}
+.mind .memory-event .lab-head label:last-child {flex:1;min-width:min(100%,210px)}
+.app main .mind .lab-head {flex-wrap:wrap}
+.app main .mind .lab-head>* {max-width:100%;min-width:0}
+.app main .mind button {padding:10px 14px;white-space:normal}
+.app main .mind summary {cursor:pointer;padding:14px 0;color:var(--phoenix)}
+.app main .mind input[type=file] {width:100%}
+.app main .mind .lab-box {overflow-wrap:anywhere}
+@media (prefers-reduced-motion:no-preference){
+ .mind-banner circle:first-child {transform-origin:50px 50px;animation:orbitMind 18s linear infinite}
+ .answer-card>div {animation:replyIn .28s ease-out}
+}
+@keyframes orbitMind {to{transform:rotate(360deg)}}
+@keyframes replyIn {from{opacity:0;transform:translateY(5px)}}
+@media(max-width:850px){
+ .app main .advisor {grid-template-columns:minmax(0,1fr)}
+ .ask-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app main .mind-banner {padding:16px;gap:12px}
+ .app main .mind .lab-fields {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:520px){
+ .app main .mind-banner {flex-direction:column;align-items:start}
+ .app main .advisor .ask-list button {padding:11px;font-size:13px;overflow-wrap:anywhere}
+ .app main .mind .lab-head {align-items:stretch}
+ .app main .mind .lab-head>* {width:100%}
+}
