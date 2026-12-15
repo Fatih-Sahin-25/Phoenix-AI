@@ -6,6 +6,7 @@ import { eur, fmt, goals, initial, outcomes, periods, readMemory, reportText, ri
          type Entry, type Memory, type Profile, type Review } from "./analysis";
 import "./workspace.css";
 import "./studio.css";
+import "./advisor.css";
 import { Package, Globe2, TrendingUp, Wallet, Target, FileText } from "lucide-react";
 
 const styles = {
@@ -89,7 +90,7 @@ function Spotlight({page,d}:{page:string;d:Review}) {
 type Props={user:number; page:string; dashboard:Dashboard|null};
 const empty:Memory={profile:initial, entries:[]};
 
-function Teach({owner,memory,update}:{owner:number;memory:Memory;update:(next:Memory)=>void}){
+function Teach({owner,memory,update,transferOnly=false}:{transferOnly?:boolean;owner:number;memory:Memory;update:(next:Memory)=>void}){
   const [message,setMessage]=useState("");
   const profile=memory.profile;
   const [candidate,preview]=useState<Memory|null>(null);
@@ -105,7 +106,7 @@ function Teach({owner,memory,update}:{owner:number;memory:Memory;update:(next:Me
     } catch { setMessage("Invalid text or different account. Memory unchanged."); }
   }
   return <section className="lab-box">
-    <h3>Teach Phoenix</h3>
+    {!transferOnly?<><h3>Planning preferences</h3>
     <p>These are planning preferences for this session. They influence priorities and constraints. No transactions are authorized.</p>
     <form key={JSON.stringify(profile)} onSubmit={e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
@@ -121,7 +122,8 @@ function Teach({owner,memory,update}:{owner:number;memory:Memory;update:(next:Me
         <button>Apply preferences</button>
       </div>
     </form>
-    <h3>Business Memory</h3>
+    <p>Review your updated priorities in Phoenix AI or Strategies. Use Business Memory to export your preferences.</p></>:<>
+    <h3>Backup & restore</h3>
     <p>Export before refreshing the browser or signing out. Files are unencrypted. Keep them private and use synthetic data only. Notes stay on this device.</p>
     <div className="lab-head">
       <button onClick={()=>saveFile("phoenix-memory.json",serialized)}>Export memory</button>
@@ -150,23 +152,33 @@ function Teach({owner,memory,update}:{owner:number;memory:Memory;update:(next:Me
       <button onClick={()=>{update(candidate);write("");preview(null);setMessage("Memory restored.");}}>Confirm import</button>
       <button onClick={()=>preview(null)}>Cancel</button></div>}
     {reset&&<button onClick={()=>{update(empty);write("");ask(false);preview(null);setMessage("Session cleared.");}}>Confirm reset</button>}
+    </>}
     <p role="status">{message}</p>
   </section>;
 }
 
 function Library({memory,update}:{memory:Memory;update:(m:Memory)=>void}){
   const [category,choose]=useState("all");
+  const [status,setStatus]=useState("all");
   const entries=memory.entries;
+  const visible=entries.map((e,i)=>({e,i})).filter(({e})=>
+    (category==="all"||category===e.id)&&(status==="all"||status===e.outcome))
+    .sort((a,b)=>b.e.date.localeCompare(a.e.date));
   const change=(i:number,fields:Partial<Entry>)=>update({...memory,entries:entries.map((e,j)=>i===j?{...e,...fields}:e)});
   return <section className="lab-box">
     <div className="lab-head"><h3>Strategy Library · {entries.length}/100</h3>
+      <select aria-label="Filter by outcome" value={status} onChange={e=>setStatus(e.target.value)}>
+        <option value="all">All outcomes</option>{outcomes.map(o=><option key={o}>{o}</option>)}
+      </select>
       <select aria-label="Strategy category" value={category} onChange={e=>choose(e.target.value)}>
         <option value="all">All categories</option>{[...new Set(entries.map(e=>e.id))].map(id=><option key={id}>{id}</option>)}
       </select>
     </div>
     <p>Outcomes are your own assessments. The most recent evaluated outcome per category informs future reviews.</p>
-    {!entries.length&&<p>Save a recommendation below to track its result.</p>}
-    {entries.map((e,i)=>category!=="all"&&category!==e.id?null:<article key={i}>
+    {!entries.length&&<p>Save a recommendation in Strategies to track its result.</p>}
+    {entries.length>0&&!visible.length&&<p>No entries match both filters.</p>}
+    {visible.map(({e,i})=><article key={i} className="memory-event">
+      <small>{e.id} · {e.outcome}</small><br/>
       <strong>{e.title} · {e.date}</strong><p>{e.action}</p>
       <div className="lab-head"><label>Outcome<select value={e.outcome} onChange={event=>change(i,{outcome:event.target.value})}>
         {outcomes.map(o=><option key={o}>{o}</option>)}</select></label>
@@ -176,22 +188,63 @@ function Library({memory,update}:{memory:Memory;update:(m:Memory)=>void}){
   </section>;
 }
 
-function Advisor({data:d}:{data:Review}){
-  const answers:Record<string,string>={
-    "What should I review first?":d.plans[0].reason+" "+d.plans[0].action,
-    "What limits these results?":d.current.missing.length?"Check "+d.current.missing.join(", "):
-      "Recorded categories are present. Verify unrecorded charges, taxes and refunds separately.",
-    "Which stock needs review?":d.products.filter(p=>["Out of stock","Short coverage","Review overstock"].includes(p.risk))
-      .map(p=>p.title+" · "+p.risk).join(" / ")||"No confirmed stock warnings. Check coverage before relying on this.",
-    "How did profit change?":d.changes.profit==null?"Both periods need verifiable profit.":eur(d.changes.profit)+" versus the comparison period.",
-  };
-  const [question,ask]=useState(Object.keys(answers)[0]);
-  return <section className="lab-box">
-    <div className="lab-head"><h3>Ask Phoenix</h3><select aria-label="Question" value={question} onChange={e=>ask(e.target.value)}>
-      {Object.keys(answers).map(q=><option key={q}>{q}</option>)}</select></div>
-    <p aria-live="polite">{answers[question]}</p>
-    <small>Local rules · no language model or external requests. Current stock is independent of the report period.</small>
+type Answer = {question:string; answer:string; evidence:string};
+
+function localAnswers(d:Review, profile:Profile):Answer[] {
+  const c=d.current;
+  const first=[...d.plans].sort((a,b)=>b.priority-a.priority)[0];
+  const stock=d.products.filter(p=>["Out of stock","Short coverage","Review overstock"].includes(p.risk));
+  const lead=d.markets.filter(m=>m.revenue!=null).sort((a,b)=>Number(b.revenue)-Number(a.revenue))[0];
+  return [
+    {question:"What should I review first?",
+      answer:first?.action??"No ranked recommendation is available.",
+      evidence:first?first.reason+" · Priority "+first.priority+"/100 · "+first.risk:"Check coverage and your selected period."},
+    {question:"Am I meeting my margin target?",
+      answer:c.profit_margin==null?"Margin is unavailable.":c.profit_margin>=profile.target_margin?"Your recorded margin meets the target.":"Your recorded margin is below target.",
+      evidence:"Margin "+fmt(c.profit_margin,"%")+" · Target "+fmt(profile.target_margin,"%")+" · Profit "+eur(c.profit)+" · Revenue "+eur(c.revenue)},
+    {question:"How did profit change?",
+      answer:!d.comparable?"These periods are not directly comparable.":d.changes.profit==null?"A verified change is unavailable.":"Profit change · "+eur(d.changes.profit),
+      evidence:"Current "+eur(c.profit)+" · Previous "+eur(d.previous.profit)},
+    {question:"Which stock needs review?",
+      answer:stock.map(p=>p.title+" · "+p.risk).join(" / ")||"No confirmed stock warnings in the available records.",
+      evidence:stock.map(p=>p.title+" · "+fmt(p.inventory)+" units").join(" / ")||"Check product coverage. Current stock is independent of the selected period."},
+    {question:"Which destination leads on revenue?",
+      answer:lead?lead.country+" · "+eur(lead.revenue):"No recorded destination revenue is available.",
+      evidence:"Highest available revenue among recorded destinations. This does not measure external demand."},
+    {question:"What limits these results?",
+      answer:c.missing.length?"Check "+c.missing.join(", ").replace(/_/g," "):"No missing categories flagged. Check that all transactions were imported.",
+      evidence:"Checked period · "+c.start+" – "+c.end+" · "+d.daily.length+" daily records."}
+  ];
+}
+
+function Advisor({data,profile}:{data:Review;profile:Profile}){
+  const [picked,ask]=useState(0);
+  const items=localAnswers(data,profile);
+  const item=items[picked];
+  return <section className="advisor">
+    <div className="ask-list" role="group" aria-label="Suggested questions">
+      {items.map((q,i)=><button type="button" key={q.question} aria-pressed={i===picked}
+        onClick={()=>ask(i)}>{q.question}</button>)}
+    </div>
+    <div className="answer-card" aria-live="polite">
+      <div key={picked}><small>PHOENIX · RULE-BASED</small><h3>{item.question}</h3>
+        <p>{item.answer}</p><div className="basis"><strong>Evidence & limits</strong><p>{item.evidence}</p></div>
+        <p>Current inventory is separate from the analysis period. You decide what to do.</p>
+      </div>
+    </div>
   </section>;
+}
+
+function Banner({title,children}:{title:string;children:string}){
+  return <div className="mind-banner">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="44" fill="none" stroke="#a8f485" strokeDasharray="92 12 4 30"/>
+      <circle cx="50" cy="50" r="36" fill="#162927" stroke="#489881"/>
+      <path d="M22 30L48 46L55 35L72 40L60 43L49 62Z M31 49L47 65L46 78Z" fill="#b7fa79"/>
+      <path d="M52 61L65 46L79 38L68 58L51 75Z" fill="#5ddca8"/>
+    </svg>
+    <div><h2>{title}</h2><p>{children}</p></div>
+  </div>;
 }
 
 export default function Workspace({user,page,dashboard}:Props) {
@@ -207,7 +260,8 @@ export default function Workspace({user,page,dashboard}:Props) {
   const worked=[...evaluated].filter(([,v])=>v==="Worked").map(([k])=>k);
   const avoid=[...evaluated].filter(([,v])=>v==="Failed").map(([k])=>k);
   const key=JSON.stringify({...memory.profile,period,closed,avoid,worked});
-  const visible=page!=="Overview";
+  const teach=page==="Teach Phoenix", archive=page==="Business Memory", advisor=page==="Phoenix AI";
+  const visible=page!=="Overview"&&!teach&&!archive;
   useEffect(()=>{
     if(!dashboard||!visible)return;
     const controller=new AbortController();
@@ -217,6 +271,15 @@ export default function Workspace({user,page,dashboard}:Props) {
       .catch(()=>{if(!controller.signal.aborted)fail(true);});
     return ()=>controller.abort();
   },[key,dashboard,retry,visible]);
+  if(teach||archive)return <section className="lab panel mind" key={page}>
+    <Banner title={archive?"Decision timeline":"Your business profile"}>
+      {archive?"Session only · Export before signing out or reloading. Synthetic data only.":"Applied preferences shape the next review. No purchase or budget change is authorized."}
+    </Banner>
+    {archive?<Stats values={Object.fromEntries(outcomes.map(o=>[o,String(memory.entries.filter(e=>e.outcome===o).length)]))}/>:
+      <Stats values={{Goal:memory.profile.goal,Risk:memory.profile.risk,"Capital ceiling":eur(memory.profile.capital),"Target margin":fmt(memory.profile.target_margin,"%")}}/>}
+    <Teach owner={user} memory={memory} update={update} transferOnly={archive}/>
+    {archive&&<Library memory={memory} update={update}/>}
+  </section>;
   if(!visible||!dashboard)return null;
   const d=result?.key===key&&result.dashboard===dashboard?result.data:null;
   const strategy=page==="Strategies";
@@ -236,15 +299,16 @@ export default function Workspace({user,page,dashboard}:Props) {
         {!d.comparable&&" · provisional or unequal periods"}</p>
       {!!d.current.missing.length&&<p className="lab-notice">Incomplete period · {d.current.missing.join(", ").replace(/_/g," ")}. Missing values are shown as —.</p>}
       <Spotlight key={page+key} d={d} page={page}/></>}
-    {strategy&&<><Teach owner={user} memory={memory} update={update}/><Library memory={memory} update={update}/></>}
+    {advisor&&<Banner title="Ask Phoenix">Choose a question. Answers use the selected period and local rules. No language model is connected.</Banner>}
     {failed?<p role="alert">Analysis unavailable. Check your session and backend. <button onClick={()=>again(retry+1)}>Retry</button></p>:
     !d?<p role="status">Checking records…</p>:<>
+      {advisor&&<Advisor data={d} profile={memory.profile}/>}
       {page==="Products"&&<Products key={key} d={d}/>}
       {page==="Market Intelligence"&&<Markets d={d} capital={memory.profile.capital}/>}
       {page==="Finance"&&<Finance d={d}/>}
       {page==="Sales"&&<Sales key={key} d={d}/>}
       {strategy&&<>
-        <Advisor data={d}/><h3>Review priorities</h3><p>{d.summary}</p>
+        <p>Set preferences in Teach Phoenix. Track saved plans in Business Memory · {memory.entries.length}/100.</p><h3>Review priorities</h3><p>{d.summary}</p>
         <p>Risk tolerance · {memory.profile.risk}. Budget ceiling · {eur(memory.profile.capital)}. Costs and payback remain unknown until estimated separately.</p>
         <div className="lab-columns studio-plans">{d.plans.map(plan=><article key={plan.id} className="lab-box">
           <small>{plan.priority}/100 · {plan.id}{plan.revisit?" · previous attempt failed":""}</small>
@@ -252,7 +316,7 @@ export default function Workspace({user,page,dashboard}:Props) {
           <div className="plan-notes"><p>Potential benefit · {plan.benefit}</p><p>Risk · {plan.risk}</p><p>Alternative · {plan.alternative}</p></div>
           <button disabled={memory.entries.length>=100||memory.entries.some(e=>e.id===plan.id&&e.outcome==="Saved")}
             onClick={()=>update({...memory,entries:[{id:plan.id,title:plan.title,action:plan.action,date:d.generated,
-              note:"",outcome:"Saved"},...memory.entries]})}>Save strategy</button>
+              note:"",outcome:"Saved"},...memory.entries]})}>{memory.entries.some(e=>e.id===plan.id&&e.outcome==="Saved")?"Saved in Business Memory":"Save strategy"}</button>
         </article>)}</div>
       </>}
       {page==="Reports"&&<>
